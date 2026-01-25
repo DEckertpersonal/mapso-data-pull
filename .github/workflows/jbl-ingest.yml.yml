@@ -28,3 +28,4 @@ jobs:
         run: |
           node ingest.js
           node ingest_standings.js
+          node ingest_results.js
