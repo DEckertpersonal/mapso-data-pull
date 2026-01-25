@@ -23,7 +23,7 @@ jobs:
       - name: Run schedule + standings ingestion
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPA_BASE_SEC }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           LEAGUE_FILTER: "G5-Gold"
         run: |
           node ingest.js
