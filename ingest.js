@@ -3,8 +3,8 @@ import { parse } from "csv-parse/sync";
 import { createClient } from "@supabase/supabase-js";
 import { chromium } from "playwright";
 
-const SUPABASE_URL = process.env.SUPABASE_URL;
-const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const SUPABASE_URL = (process.env.SUPABASE_URL || "").trim();
+const SUPABASE_SERVICE_ROLE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
 const LEAGUE_FILTER = process.env.LEAGUE_FILTER || "G5-Gold";
 
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
