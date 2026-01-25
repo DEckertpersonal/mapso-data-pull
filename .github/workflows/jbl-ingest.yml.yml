@@ -25,6 +25,19 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           LEAGUE_FILTER: "G5-Gold"
+          
+      - name: Diagnostics (safe)
+        run: |
+          echo "Node:" && node -v
+          echo "NPM:" && npm -v
+          echo "PWD:" && pwd
+          echo "Files:" && ls -la
+          echo "Workflow sees SUPABASE_URL? ->" ${{ secrets.SUPABASE_URL != '' }}
+          echo "Workflow sees SUPA_BASE_SEC? ->" ${{ secrets.SUPA_BASE_SEC != '' }}
+          echo "Env SUPABASE_URL set? ->" $([ -n "$SUPABASE_URL" ] && echo yes || echo no)
+          echo "Env SUPABASE_SERVICE_ROLE_KEY set? ->" $([ -n "$SUPABASE_SERVICE_ROLE_KEY" ] && echo yes || echo no)
+          echo "package.json:" && cat package.json
+
         run: |
           node ingest.js
           node ingest_standings.js
