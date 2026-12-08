@@ -88,7 +88,7 @@ export default function RulesScreen() {
         {error ? <T variant="secondary" style={{ color: t.accent, marginTop: Spacing.sm }}>{error}</T> : null}
 
         <T variant="caption" style={{ marginTop: Spacing.lg }}>
-          Answers are written by AI from the JBL rules saved Dec 4, 2026, and can be wrong. The official rules on{' '}
+          Your question is sent to Anthropic’s Claude AI, which answers from the JBL rules saved Dec 4, 2026. Answers can be wrong. The official rules on{' '}
           <T variant="caption" style={{ color: t.accent }} onPress={() => Linking.openURL(RULES_URL).catch(() => {})}>jbl-hoops.com</T>{' '}
           always win. Don’t include names or personal details in questions.
         </T>

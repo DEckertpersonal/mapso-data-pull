@@ -59,6 +59,11 @@ export default function MoreScreen() {
         <Row divider label="Map-SO Instagram" detail="@mapsobasketball" onPress={open('https://www.instagram.com/mapsobasketball')} />
       </Group>
 
+      <SectionTitle>About</SectionTitle>
+      <Group>
+        <Row label="Privacy policy" onPress={() => router.push('/privacy')} />
+      </Group>
+
       <View style={{ marginTop: Spacing.lg, alignItems: 'center', gap: 2 }}>
         <Logo height={44} style={{ marginBottom: Spacing.sm }} />
         <T variant="caption">MAPSO Hoops {Constants.expoConfig?.version}</T>
