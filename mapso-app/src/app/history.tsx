@@ -1,0 +1,118 @@
+import { StyleSheet, View } from 'react-native';
+
+import { Card, Empty, Loading, Screen, SectionTitle, T, TeamBadge } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
+import { useHistory, usePastStandings } from '@/hooks/use-data';
+import { useTheme } from '@/hooks/use-theme';
+import { divisionName, isMapSo, ordinal } from '@/lib/divisions';
+import { mapSoResult, mapSoSeasons, PastTeamSeason, previousSeason } from '@/lib/history';
+import { monthDay } from '@/lib/time';
+
+const dateOf = (iso: string) => new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
+
+export default function HistoryScreen() {
+  const q = useHistory();
+  const seasons = mapSoSeasons(q.data ?? []);
+  return (
+    <Screen title={`${previousSeason()} Results`} updatedAt={null} offline={q.offline} refreshing={q.refreshing} onRefresh={q.refresh}>
+      {q.loading && !q.data ? <Loading /> : null}
+      {q.error && !q.data ? <Empty title="Couldn’t load last season" body="Pull down to try again." /> : null}
+      {q.data && seasons.length === 0 ? <Empty title="No past results yet" /> : null}
+      {seasons.map(s => <SeasonBlock key={`${s.season}|${s.league}`} s={s} showSeason={seasons.length > 1} />)}
+    </Screen>
+  );
+}
+
+function SeasonBlock({ s, showSeason }: { s: PastTeamSeason; showSeason: boolean }) {
+  const t = useTheme();
+  const table = usePastStandings(s.league, s.season).data ?? [];
+  const results = s.games.map(mapSoResult);
+  const w = results.filter(r => r.result === 'W').length;
+  const l = results.filter(r => r.result === 'L').length;
+  const tie = results.filter(r => r.result === 'T').length;
+  const pf = results.reduce((n, r) => n + r.us, 0);
+  const pa = results.reduce((n, r) => n + r.them, 0);
+  const ours = table.find(x => isMapSo(x.team));
+  const place = ours ? table.filter(x => x.points > ours.points).length + 1 : 0;
+  const tied = ours ? table.filter(x => x.points === ours.points).length > 1 : false;
+
+  return (
+    <>
+      <Card>
+        {showSeason ? <T variant="caption">{s.season}</T> : null}
+        <T variant="heading">Map-SO {divisionName(s.league)}</T>
+        <View style={styles.stats}>
+          <Stat label="Record" value={`${w}-${l}${tie ? `-${tie}` : ''}`} />
+          <Stat label="Finish" value={place ? `${tied ? 'T-' : ''}${ordinal(place)}` : '--'} sub={table.length ? `of ${table.length}` : undefined} />
+          <Stat label="Pts / game" value={(pf / Math.max(results.length, 1)).toFixed(1)} sub={`allowed ${(pa / Math.max(results.length, 1)).toFixed(1)}`} />
+        </View>
+      </Card>
+
+      <SectionTitle>Games</SectionTitle>
+      <Card style={{ paddingVertical: Spacing.xs }}>
+        {s.games.map((g, i) => {
+          const r = mapSoResult(g);
+          return (
+            <View key={`${g.date}|${g.home}|${g.away}`} style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }]}>
+              <T variant="secondary" style={{ width: 56 }}>{monthDay(dateOf(g.date))}</T>
+              <T variant="secondary" style={{ width: 22 }}>{r.home ? 'vs' : '@'}</T>
+              <TeamBadge name={r.opponent} size={22} />
+              <T variant="body" numberOfLines={1} style={{ flex: 1 }}>{r.opponent}</T>
+              <T variant="label" style={{ color: r.result === 'W' ? t.win : r.result === 'L' ? t.accent : t.textSecondary, width: 18 }}>{r.result}</T>
+              <T variant="label" style={styles.num}>{r.us}-{r.them}</T>
+            </View>
+          );
+        })}
+      </Card>
+      {s.games.some(g => g.isForfeit) ? <T variant="caption">Includes forfeits.</T> : null}
+
+      {table.length ? (
+        <>
+          <SectionTitle>Final standings</SectionTitle>
+          <Card style={{ paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm }}>
+            <View style={styles.row}>
+              <T variant="caption" style={{ width: 22 }}>#</T>
+              <T variant="caption" style={{ flex: 1, fontWeight: '700' }}>Team</T>
+              <T variant="caption" style={[styles.num, { width: 48, fontWeight: '700' }]}>W-L</T>
+              <T variant="caption" style={[styles.num, { width: 36, fontWeight: '700' }]}>PTS</T>
+              <T variant="caption" style={[styles.num, { width: 44, fontWeight: '700' }]}>DIFF</T>
+            </View>
+            {table.map(x => {
+              const mine = isMapSo(x.team);
+              const rank = table.filter(y => y.points > x.points).length + 1;
+              return (
+                <View key={x.team} style={[styles.row, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }, mine && { backgroundColor: t.highlight, marginHorizontal: -Spacing.md, paddingHorizontal: Spacing.md }]}>
+                  <T variant="caption" style={{ width: 22 }}>{rank}</T>
+                  <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <TeamBadge name={x.team} size={22} />
+                    <T variant="body" numberOfLines={1} style={[{ flex: 1, fontSize: 15 }, mine && { fontWeight: '700' }]}>{x.team}</T>
+                  </View>
+                  <T variant="body" style={[styles.num, { width: 48, fontSize: 15 }]}>{x.wins}-{x.loss}{x.tie ? `-${x.tie}` : ''}</T>
+                  <T variant="body" style={[styles.num, { width: 36, fontSize: 15, fontWeight: '700' }]}>{x.points}</T>
+                  <T variant="body" style={[styles.num, { width: 44, fontSize: 15 }]}>{x.diff > 0 ? `+${x.diff}` : x.diff}</T>
+                </View>
+              );
+            })}
+          </Card>
+          <T variant="caption">Ranked by standings points; teams with equal points share a place.</T>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <View style={{ flex: 1 }}>
+      <T variant="caption">{label}</T>
+      <T variant="heading" style={{ fontVariant: ['tabular-nums'] }}>{value}</T>
+      {sub ? <T variant="caption">{sub}</T> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  stats: { flexDirection: 'row', marginTop: Spacing.md, gap: Spacing.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 10 },
+  num: { textAlign: 'right', fontVariant: ['tabular-nums'] },
+});

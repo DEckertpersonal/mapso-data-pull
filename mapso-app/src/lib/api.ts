@@ -1,0 +1,236 @@
+import { CURRENT_SEASON, supabase } from './supabase';
+import { parseGameDateTime } from './time';
+
+// Read-only queries against the same views the website uses. Every per-division query
+// filters by League + Season (Supabase returns at most 1,000 rows per request).
+
+export interface ClubTeam {
+  league: string;
+  wins: number;
+  loss: number;
+  tie: number;
+  points: number;
+  rank: number;
+  teams: number;
+}
+
+export type GameStatus = 'final' | 'pending' | 'upcoming' | 'cancelled';
+
+export interface Game {
+  id: string;
+  league: string;
+  start: number; // epoch ms (local time)
+  week: string;
+  location: string;
+  home: string;
+  away: string;
+  homeScore: number;
+  awayScore: number;
+  rawStatus: string;
+  isForfeit: boolean;
+}
+
+export interface Standing {
+  team: string; // clean name, e.g. "Map-SO", "Chatham Blue"
+  gp: number;
+  wins: number;
+  loss: number;
+  tie: number;
+  points: number;
+  pf: number;
+  pa: number;
+  diff: number;
+  streak: string;
+  winPct: string;
+}
+
+export interface Venue {
+  location: string;
+  shortName: string;
+  facility: string;
+}
+
+const num = (v: unknown) => {
+  const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(/[^\d.-]/g, ''));
+  return Number.isFinite(n) ? n : 0;
+};
+const str = (v: unknown) => (v == null ? '' : String(v));
+
+/** Final, score pending (should be over, no score yet), upcoming or cancelled. */
+export function gameStatus(g: Game, now = Date.now()): GameStatus {
+  const s = g.rawStatus.toLowerCase();
+  if (s === 'final') return 'final';
+  if (/cancel|postpon/.test(s)) return 'cancelled';
+  // Games run about 75 minutes; same 2-hour rule as the website.
+  if (now > g.start + 2 * 3600 * 1000) return 'pending';
+  return 'upcoming';
+}
+
+export async function fetchClubTeams(): Promise<ClubTeam[]> {
+  const { data, error } = await supabase
+    .from('v2_club_teams')
+    .select('League,Wins,Loss,Tie,Points,Rank,Teams')
+    .eq('Season', CURRENT_SEASON);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r: Record<string, unknown>) => ({
+    league: str(r.League),
+    wins: num(r.Wins),
+    loss: num(r.Loss),
+    tie: num(r.Tie),
+    points: num(r.Points),
+    rank: num(r.Rank),
+    teams: num(r.Teams),
+  }));
+}
+
+/** Every game in one division (both Map-SO and other teams). */
+export async function fetchDivisionGames(league: string): Promise<Game[]> {
+  const { data, error } = await supabase
+    .from('v2_schedule')
+    .select('*')
+    .eq('League', league)
+    .eq('Season', CURRENT_SEASON);
+  if (error) throw new Error(error.message);
+  return (data ?? [])
+    .map((r: Record<string, unknown>): Game | null => {
+      const start = parseGameDateTime(str(r.Date), str(r.Time));
+      if (!start || !str(r['Home Team']) || !str(r['Visiting Team'])) return null;
+      const hs = num(r['Home Score']);
+      const as = num(r['Visiting Score']);
+      return {
+        id: str(r['Game ID']),
+        league,
+        start: start.getTime(),
+        week: str(r['Week of Season']),
+        location: str(r.Location),
+        home: str(r['Home Team']),
+        away: str(r['Visiting Team']),
+        homeScore: hs,
+        awayScore: as,
+        rawStatus: str(r.Game_Status),
+        isForfeit: str(r.Game_Status).toLowerCase() === 'final' && hs + as === 2,
+      };
+    })
+    .filter((g): g is Game => g !== null)
+    .sort((a, b) => a.start - b.start);
+}
+
+/** Every Map-SO game across all 13 divisions (~180 a season). */
+export async function fetchClubGames(): Promise<Game[]> {
+  const { data, error } = await supabase
+    .from('v2_club_games')
+    .select('*')
+    .eq('Season', CURRENT_SEASON);
+  if (error) throw new Error(error.message);
+  return (data ?? [])
+    .map((r: Record<string, unknown>): Game | null => {
+      const start = parseGameDateTime(str(r.Start) || str(r['Date ISO']));
+      const opponent = str(r.Opponent).replace(/^\s*(?:vs\.?|@)\s+/i, '');
+      if (!start || !opponent) return null;
+      const isHome = str(r['Home/Away']).toLowerCase() === 'home';
+      const us = num(r['Map-SO Score']);
+      const them = num(r['Opponent Score']);
+      return {
+        id: str(r['Game ID']),
+        league: str(r.League),
+        start: start.getTime(),
+        week: str(r['Week of Season']),
+        location: str(r.Location),
+        home: isHome ? 'Map-SO' : opponent,
+        away: isHome ? opponent : 'Map-SO',
+        homeScore: isHome ? us : them,
+        awayScore: isHome ? them : us,
+        rawStatus: str(r.Game_Status),
+        isForfeit: /^(true|1)$/i.test(str(r['Is Forfeit'])),
+      };
+    })
+    .filter((g): g is Game => g !== null)
+    .sort((a, b) => a.start - b.start);
+}
+
+export async function fetchStandings(league: string, season = CURRENT_SEASON): Promise<Standing[]> {
+  const { data, error } = await supabase
+    .from('v2_standings')
+    .select('Team_Clean,GP,Wins,Loss,Tie,Points,PF,PA,Diff,Streak,"Win %"')
+    .eq('League', league)
+    .eq('Season', season);
+  if (error) throw new Error(error.message);
+  return (data ?? [])
+    .map((r: Record<string, unknown>) => ({
+      team: str(r.Team_Clean),
+      gp: num(r.GP),
+      wins: num(r.Wins),
+      loss: num(r.Loss),
+      tie: num(r.Tie),
+      points: num(r.Points),
+      pf: num(r.PF),
+      pa: num(r.PA),
+      diff: num(r.Diff),
+      streak: str(r.Streak) === 'TBD' ? '' : str(r.Streak),
+      winPct: str(r['Win %']),
+    }))
+    .sort((a, b) => b.points - a.points || b.wins - a.wins || b.diff - a.diff || a.team.localeCompare(b.team));
+}
+
+export async function fetchVenues(): Promise<Venue[]> {
+  const { data, error } = await supabase.from('ref_venues').select('location,short_name_alt,facility');
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r: Record<string, unknown>) => ({
+    location: str(r.location),
+    shortName: str(r.short_name_alt),
+    facility: str(r.facility),
+  }));
+}
+
+/** Names from the hand-made ref_teams table, for one season. */
+export interface TeamNames {
+  league: string;
+  name: string;    // clean name as the schedule writes it, e.g. "Newark - N Star Acad"
+  compact: string; // short_name_alt, e.g. "Newark Star", "Madison-M"
+  town: string;    // e.g. "Newark"
+}
+
+export async function fetchTeamNames(season = CURRENT_SEASON): Promise<TeamNames[]> {
+  const { data, error } = await supabase
+    .from('ref_teams')
+    .select('league,short_name,short_name_alt,town_name')
+    .eq('season', season);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r: Record<string, unknown>) => ({
+    league: str(r.league),
+    name: str(r.short_name),
+    compact: str(r.short_name_alt),
+    town: str(r.town_name),
+  }));
+}
+
+/** A completed game from an earlier season (view v_history_games). */
+export interface PastGame {
+  season: string; // "2025-26"
+  league: string; // "G5-Gold"
+  date: string;   // "2025-12-17"
+  home: string;
+  away: string;
+  homeScore: number;
+  awayScore: number;
+  isTie: boolean;
+  isForfeit: boolean;
+}
+
+export async function fetchHistory(): Promise<PastGame[]> {
+  const { data, error } = await supabase.from('v_history_games').select('*').limit(1000);
+  if (error) throw new Error(error.message);
+  return (data ?? [])
+    .map((r: Record<string, unknown>) => ({
+      season: str(r.Season),
+      league: str(r.League),
+      date: str(r.Date),
+      home: str(r['Home Team']),
+      away: str(r['Visiting Team']),
+      homeScore: num(r['Home Score']),
+      awayScore: num(r['Visiting Score']),
+      isTie: /^yes$/i.test(str(r['Is Tie'])),
+      isForfeit: /^yes$/i.test(str(r['Is Forfeit'])),
+    }))
+    .sort((a, b) => b.date.localeCompare(a.date));
+}
