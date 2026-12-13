@@ -1,10 +1,10 @@
 import { ComponentRef, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Card, T } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
+import { Radius, Readable, READABLE_WIDTH, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { askRules, RulesTurn } from '@/lib/rules';
 
@@ -19,6 +19,7 @@ const RULES_URL = 'https://www.jbl-hoops.com/rules';
 
 export default function RulesScreen() {
   const t = useTheme();
+  const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [turns, setTurns] = useState<RulesTurn[]>([]);
   const [text, setText] = useState('');
@@ -52,7 +53,7 @@ export default function RulesScreen() {
         ref={scroll}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, Readable]}
         onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
         <T variant="title" accessibilityRole="header">Rules</T>
         <T variant="secondary">Ask about JBL rules, policies and gyms.</T>
@@ -94,7 +95,7 @@ export default function RulesScreen() {
         </T>
       </ScrollView>
 
-      <View style={[styles.inputRow, { backgroundColor: t.card, borderTopColor: t.border, paddingBottom: Math.max(insets.bottom, Spacing.sm) }]}>
+      <View style={[styles.inputRow, { backgroundColor: t.card, borderTopColor: t.border, paddingBottom: Math.max(insets.bottom, Spacing.sm), paddingHorizontal: width > READABLE_WIDTH ? (width - READABLE_WIDTH) / 2 + Spacing.lg : Spacing.sm }]}>
         <TextInput
           value={text}
           onChangeText={setText}

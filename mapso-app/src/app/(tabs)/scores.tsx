@@ -5,7 +5,7 @@ import Animated, { SlideInLeft, SlideInRight } from 'react-native-reanimated';
 import { GameCard } from '@/components/game-card';
 import { PickTeamPrompt, useTeamMenu } from '@/components/team-switcher';
 import { Empty, Loading, Screen, T } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { READABLE_WIDTH, Spacing } from '@/constants/theme';
 import { useDivisionGames } from '@/hooks/use-data';
 import { useTheme } from '@/hooks/use-theme';
 import { isMapSo, divisionName } from '@/lib/divisions';
@@ -48,7 +48,8 @@ export default function ScoresScreen() {
   const firstScroll = useRef(true);
   useEffect(() => {
     if (idx < 0) return;
-    const x = Math.max(0, Spacing.lg + idx * DAY_W + DAY_W / 2 - width / 2);
+    const stripW = Math.min(width, READABLE_WIDTH); // the content column is capped on iPad
+    const x = Math.max(0, Spacing.lg + idx * DAY_W + DAY_W / 2 - stripW / 2);
     stripRef.current?.scrollTo({ x, animated: !firstScroll.current });
     firstScroll.current = false;
   }, [idx, selected, days.length, width]);

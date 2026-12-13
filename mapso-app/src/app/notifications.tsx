@@ -2,7 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Linking, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
 import { Button, Card, Empty, T } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Readable, Spacing } from '@/constants/theme';
 import { useAlertStatus } from '@/hooks/use-alerts';
 import { useTheme } from '@/hooks/use-theme';
 import { divisionName } from '@/lib/divisions';
@@ -40,7 +40,7 @@ export default function NotificationsScreen() {
             : undefined,
         }}
       />
-      <ScrollView style={{ backgroundColor: t.background }} contentContainerStyle={styles.body}>
+      <ScrollView style={{ backgroundColor: t.background }} contentContainerStyle={[styles.body, Readable]}>
         {isOnboarding ? (
           <>
             <T variant="title" style={{ fontSize: 28 }}>Get game alerts?</T>

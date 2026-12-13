@@ -14,7 +14,7 @@ import {
   ViewStyle,
 } from 'react-native';
 
-import { BadgePalette, Radius, Spacing } from '@/constants/theme';
+import { BadgePalette, Radius, Readable, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { isMapSo } from '@/lib/divisions';
 import { updatedAgo } from '@/lib/time';
@@ -80,7 +80,7 @@ export function Screen({
     <ScrollView
       style={{ flex: 1, backgroundColor: t.background }}
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={styles.screen}
+      contentContainerStyle={[styles.screen, Readable]}
       refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} /> : undefined}>
       {hero}
       <View style={styles.header}>

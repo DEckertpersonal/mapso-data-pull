@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { PENDING_NOTE } from '@/components/game-card';
 import { Card, Empty, Loading, Pill, SectionTitle, T, TeamBadge } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Readable, Spacing } from '@/constants/theme';
 import { openInMaps, useDivisionGames, useHistory, useStandings, useTeamNames, useVenues, venueLabel } from '@/hooks/use-data';
 import { useTheme } from '@/hooks/use-theme';
 import { Game, gameStatus, PastGame, Standing } from '@/lib/api';
@@ -59,7 +59,7 @@ export default function GameScreen() {
   const homeRow = table[find(game.home)];
 
   return (
-    <ScrollView style={{ backgroundColor: t.background }} contentContainerStyle={styles.body} contentInsetAdjustmentBehavior="automatic">
+    <ScrollView style={{ backgroundColor: t.background }} contentContainerStyle={[styles.body, Readable]} contentInsetAdjustmentBehavior="automatic">
       <Stack.Screen options={{ title: upcoming ? 'Game Preview' : 'Game' }} />
       <Card>
         <View style={{ alignItems: 'center', gap: 4, marginBottom: Spacing.md }}>

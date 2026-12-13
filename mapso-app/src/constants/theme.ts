@@ -35,6 +35,9 @@ export type Theme = { [K in keyof typeof Colors.light]: string };
 
 export const Spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 } as const;
 export const Radius = 14;
+/** Content column: full width on iPhone, centered and capped on iPad so cards and lists stay readable. */
+export const READABLE_WIDTH = 720;
+export const Readable = { width: '100%', maxWidth: READABLE_WIDTH, alignSelf: 'center' } as const;
 
 /** Team badge colors (no town logos until rights are confirmed). */
 export const BadgePalette = ['#1D4ED8', '#047857', '#7C3AED', '#B45309', '#0E7490', '#BE185D', '#4D7C0F', '#475569'];

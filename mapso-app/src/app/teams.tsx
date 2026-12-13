@@ -2,7 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button, Card, T } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Readable, Spacing } from '@/constants/theme';
 import { useClubTeams } from '@/hooks/use-data';
 import { useTheme } from '@/hooks/use-theme';
 import { divisionName, FALLBACK_DIVISIONS, sortDivisions } from '@/lib/divisions';
@@ -41,7 +41,7 @@ export default function TeamsScreen() {
           ),
         }}
       />
-      <ScrollView style={{ backgroundColor: t.background }} contentContainerStyle={styles.body}>
+      <ScrollView style={{ backgroundColor: t.background }} contentContainerStyle={[styles.body, Readable]}>
         <T variant="title" style={{ fontSize: 28 }}>Which team is yours?</T>
         <T variant="secondary">
           Pick one or more Map-SO teams. Home, Scores and Standings follow your pick. You can change this any time in More.
