@@ -3,7 +3,7 @@
 //
 // All game times are New York local strings "YYYY-MM-DDTHH:MM", compared as strings.
 
-export type Kind = "final" | "gameday" | "change" | "recap";
+export type Kind = "final" | "gameday" | "change" | "recap" | "standings";
 export type Prefs = Record<string, Partial<Record<Kind, boolean>>>;
 
 export interface ClubGame {
@@ -18,9 +18,14 @@ export interface ClubGame {
   them: number;
   forfeit: boolean;
 }
-export interface ClubTeam { league: string; wins: number; loss: number; tie: number }
+export interface ClubTeam {
+  league: string; wins: number; loss: number; tie: number;
+  points?: number; rank?: number; teams?: number; // rank by points, then point difference (v2_club_teams)
+}
 export interface Device { token: string; prefs: Prefs }
 export interface Snapshot { league: string; game_id: string; start_ny: string | null; location: string | null; status: string | null }
+/** Last announced rank per division, plus a new rank waiting to prove it is stable. */
+export interface RankSnapshot { league: string; rank: number; pending_rank: number | null; pending_since: string | null }
 
 export interface Message { to: string; title: string; body: string; data: Record<string, string> }
 export interface Event { key: string; league: string | null; kind: Kind; title: string; body: string; data: Record<string, string> }
@@ -33,17 +38,22 @@ export interface PlanInput {
   sentKeys: Set<string>;
   snapshot: Snapshot[];
   venueNames: Map<string, string>; // full location -> short gym name
+  rankSnapshot?: RankSnapshot[];
 }
 export interface Plan {
   quiet: boolean;
   events: Event[];                 // alerts due now (each sent to every device that wants it)
   recap: { key: string; perDevice: Message[] } | null;
   snapshotUpserts: Snapshot[];
+  rankUpserts: RankSnapshot[];
 }
 
 export const QUIET_START_HOUR = 22;  // 10 PM
 export const QUIET_END_HOUR = 7;     // 7 AM
 const FINAL_LOOKBACK_HOURS = 7 * 24; // the league sometimes posts scores a day or two late
+// A new standings rank must hold this long before it is announced, so scores posted one at a time
+// on a busy afternoon (2nd -> 3rd -> 2nd) never turn into a string of alerts.
+export const RANK_STABLE_MINUTES = 30;
 
 function ordinal(n: number) {
   const m = n % 100;
@@ -87,11 +97,11 @@ function record(teams: ClubTeam[], league: string) {
 }
 
 export function plan(input: PlanInput): Plan {
-  const { nowNy, games, teams, devices, sentKeys, snapshot, venueNames } = input;
+  const { nowNy, games, teams, devices, sentKeys, snapshot, venueNames, rankSnapshot = [] } = input;
   const hour = +nowNy.slice(11, 13);
   const quiet = hour >= QUIET_START_HOUR || hour < QUIET_END_HOUR;
   // Overnight nothing is sent and the snapshot is left alone, so changes are still noticed after 7 AM.
-  if (quiet) return { quiet, events: [], recap: null, snapshotUpserts: [] };
+  if (quiet) return { quiet, events: [], recap: null, snapshotUpserts: [], rankUpserts: [] };
 
   const events: Event[] = [];
   const gym = (loc: string) => venueNames.get(loc) || loc;
@@ -192,7 +202,42 @@ export function plan(input: PlanInput): Plan {
     }
   }
 
-  return { quiet, events, recap, snapshotUpserts };
+  // 5. Standings: only when a team's rank (by points) changes, and only once the new rank has held
+  //    for RANK_STABLE_MINUTES. The first time a division is seen, its rank is just remembered.
+  const ranks = new Map(rankSnapshot.map(r => [r.league, r]));
+  const rankUpserts: RankSnapshot[] = [];
+  const stableSince = addHours(nowNy, -RANK_STABLE_MINUTES / 60);
+  for (const t of teams) {
+    if (!t.rank || t.wins + t.loss + t.tie === 0) continue; // no games yet: everyone is "1st"
+    const before = ranks.get(t.league);
+    if (!before) {
+      rankUpserts.push({ league: t.league, rank: t.rank, pending_rank: null, pending_since: null });
+      continue;
+    }
+    if (t.rank === before.rank) {
+      if (before.pending_rank !== null) rankUpserts.push({ ...before, pending_rank: null, pending_since: null });
+      continue;
+    }
+    if (before.pending_rank !== t.rank || !before.pending_since) {
+      rankUpserts.push({ ...before, pending_rank: t.rank, pending_since: nowNy }); // start the clock
+      continue;
+    }
+    if (before.pending_since > stableSince) continue; // still waiting
+    rankUpserts.push({ league: t.league, rank: t.rank, pending_rank: null, pending_since: null });
+    const up = t.rank < before.rank;
+    const rec = record(teams, t.league);
+    add({
+      key: `standings:${t.league}:${before.rank}>${t.rank}:${nowNy}`,
+      league: t.league,
+      kind: "standings",
+      title: `${teamName(t.league)} ${up ? "moved up to" : "slipped to"} ${ordinal(t.rank)}`,
+      body: [t.teams ? `Out of ${t.teams} teams` : "", t.points !== undefined ? `${t.points} pts` : "", rec, `was ${ordinal(before.rank)}`]
+        .filter(Boolean).join(" · "),
+      data: { league: t.league, screen: "standings" },
+    });
+  }
+
+  return { quiet, events, recap, snapshotUpserts, rankUpserts };
 }
 
 /** Each event goes to every phone that follows its division with that alert on. */
@@ -201,7 +246,10 @@ export function messagesFor(events: Event[], devices: Device[]): Map<string, Mes
   for (const e of events) {
     const list: Message[] = [];
     for (const d of devices) {
-      if (e.league && d.prefs[e.league]?.[e.kind]) list.push({ to: d.token, title: e.title, body: e.body, data: e.data });
+      const p = e.league ? d.prefs[e.league] : undefined;
+      // Phones on app 1.0 have no "standings" switch yet: they get it if final scores are on.
+      const on = p?.[e.kind] ?? (e.kind === "standings" ? p?.final : undefined);
+      if (on) list.push({ to: d.token, title: e.title, body: e.body, data: e.data });
     }
     out.set(e.key, list);
   }

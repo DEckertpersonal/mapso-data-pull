@@ -4,10 +4,10 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, 
 // Followed teams live on the phone only: no account, no name.
 const KEY = 'follow:v1';
 
-export const ALERT_KINDS = ['final', 'gameday', 'change', 'recap'] as const;
+export const ALERT_KINDS = ['final', 'standings', 'gameday', 'change', 'recap'] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 export type AlertPrefs = Record<AlertKind, boolean>;
-const ALL_ON: AlertPrefs = { final: true, gameday: true, change: true, recap: true };
+const ALL_ON: AlertPrefs = { final: true, standings: true, gameday: true, change: true, recap: true };
 
 interface FollowState {
   ready: boolean;
@@ -70,7 +70,8 @@ export function FollowProvider({ children }: { children: ReactNode }) {
         update(s => ({ ...s, followed: [league, ...s.followed.filter(l => l !== league)] })),
       select: league => update(s => ({ ...s, selected: league })),
       finishOnboarding: () => update(s => ({ ...s, onboarded: true })),
-      alertsFor: league => ({ ...ALL_ON, ...state.alerts[league] }),
+      // Standings (new in 1.1) starts out matching the team's final-score switch.
+      alertsFor: league => ({ ...ALL_ON, standings: state.alerts[league]?.final ?? true, ...state.alerts[league] }),
       setAlert: (league, kind, on) =>
         update(s => ({ ...s, alerts: { ...s.alerts, [league]: { ...s.alerts[league], [kind]: on } } })),
     }),

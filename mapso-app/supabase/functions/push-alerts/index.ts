@@ -4,7 +4,8 @@
 // (13_push_alerts_schedule.sql), 2 minutes after jbl-sync. Each run:
 //   1. loads Map-SO games (v2_club_games), records (v2_club_teams), gym names (ref_venues),
 //      phones (push_devices), alerts already sent (push_sent) and the schedule snapshot
-//   2. plan.ts decides what is due: final scores, game day, schedule changes, Monday recap
+//   2. plan.ts decides what is due: final scores, game day, schedule changes, Monday recap,
+//      standings rank changes (push_rank_snapshot remembers the last announced rank)
 //      (nothing between 10 PM and 7 AM New York time)
 //   3. claims each alert in push_sent BEFORE sending, so two overlapping runs never send twice
 //   4. sends through Expo's push service; phones that deleted the app are switched off
@@ -13,10 +14,12 @@
 //
 // ?dry=1      work out what would be sent and return it; sends nothing, writes nothing
 // ?now=2026-12-07T08:05   (dry runs only) pretend it is this New York time
+// jbl-sync also calls this right after it saves new scores, so finals go out without waiting for the
+// next 5-minute slot. Two runs at once are safe: every alert is claimed in push_sent before sending.
 //
 // Uses the same database secret as jbl-sync (JBL_SYNC_DB_KEY, else SUPABASE_SERVICE_ROLE_KEY).
 
-import { ClubGame, ClubTeam, Device, Message, messagesFor, plan, Snapshot } from "./plan.ts";
+import { ClubGame, ClubTeam, Device, Message, messagesFor, plan, RankSnapshot, Snapshot } from "./plan.ts";
 
 declare const Deno: any;
 const SEASON = "2026-27";
@@ -73,22 +76,27 @@ export function toClubGame(r: Record<string, unknown>): ClubGame | null {
 }
 
 async function loadInputs() {
-  const [games, teams, venues, devices, sent, snapshot] = await Promise.all([
+  const [games, teams, venues, devices, sent, snapshot, ranks] = await Promise.all([
     db(`v2_club_games?select=*&Season=eq.${enc(SEASON)}`),
-    db(`v2_club_teams?select=League,Wins,Loss,Tie&Season=eq.${enc(SEASON)}`),
+    db(`v2_club_teams?select=League,Wins,Loss,Tie,Points,Rank,Teams&Season=eq.${enc(SEASON)}`),
     db(`ref_venues?select=location,short_name_alt`),
     db(`push_devices?select=token,prefs&disabled_at=is.null`),
     db(`push_sent?select=key&sent_at=gte.${enc(new Date(Date.now() - 60 * 86400000).toISOString())}`),
     db(`push_game_snapshot?select=league,game_id,start_ny,location,status`),
+    db(`push_rank_snapshot?select=league,rank,pending_rank,pending_since`),
   ]);
   const runs: unknown[] = await db(`push_runs?select=id&limit=1`);
   return {
     games: (games as Record<string, unknown>[]).map(toClubGame).filter((g): g is ClubGame => g !== null),
-    teams: (teams as Record<string, unknown>[]).map(t => ({ league: String(t.League), wins: num(t.Wins), loss: num(t.Loss), tie: num(t.Tie) })) as ClubTeam[],
+    teams: (teams as Record<string, unknown>[]).map(t => ({
+      league: String(t.League), wins: num(t.Wins), loss: num(t.Loss), tie: num(t.Tie),
+      points: num(t.Points), rank: num(t.Rank), teams: num(t.Teams),
+    })) as ClubTeam[],
     venueNames: new Map((venues as { location: string; short_name_alt: string }[]).map(v => [v.location, v.short_name_alt])),
     devices: devices as Device[],
     sentKeys: new Set((sent as { key: string }[]).map(s => s.key)),
     snapshot: snapshot as Snapshot[],
+    rankSnapshot: ranks as RankSnapshot[],
     firstRun: runs.length === 0,
   };
 }
@@ -143,7 +151,7 @@ async function handler(req: Request): Promise<Response> {
 
   try {
     const input = await loadInputs();
-    const p = plan({ nowNy, games: input.games, teams: input.teams, devices: input.devices, sentKeys: input.sentKeys, snapshot: input.snapshot, venueNames: input.venueNames });
+    const p = plan({ nowNy, games: input.games, teams: input.teams, devices: input.devices, sentKeys: input.sentKeys, snapshot: input.snapshot, venueNames: input.venueNames, rankSnapshot: input.rankSnapshot });
     const byEvent = messagesFor(p.events, input.devices);
 
     if (dry) {
@@ -155,6 +163,7 @@ async function handler(req: Request): Promise<Response> {
         events: p.events.map(e => ({ key: e.key, title: e.title, body: e.body, phones: byEvent.get(e.key)?.length ?? 0 })),
         recap: p.recap ? { key: p.recap.key, phones: p.recap.perDevice.length, sample: p.recap.perDevice[0] ?? null } : null,
         snapshotUpserts: p.snapshotUpserts.length,
+        rankUpserts: p.rankUpserts,
       });
     }
 
@@ -164,6 +173,14 @@ async function handler(req: Request): Promise<Response> {
         method: "POST",
         headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
         body: JSON.stringify(p.snapshotUpserts.map(s => ({ ...s, updated_at: new Date().toISOString() }))),
+      });
+    }
+
+    if (p.rankUpserts.length) {
+      await db("push_rank_snapshot?on_conflict=league", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify(p.rankUpserts.map(r => ({ ...r, updated_at: new Date().toISOString() }))),
       });
     }
 
@@ -177,8 +194,8 @@ async function handler(req: Request): Promise<Response> {
     // First run: record everything already due as sent, send nothing.
     const result = outgoing.length && !input.firstRun ? await send(outgoing) : { ok: 0, failed: 0, disabled: 0 };
 
-    const summary = { nowNy, quiet: p.quiet, seeded: input.firstRun, events: [...claimed], messages: input.firstRun ? 0 : outgoing.length, ...result, snapshot: p.snapshotUpserts.length };
-    if (input.firstRun || claimed.size || p.snapshotUpserts.length || result.failed) {
+    const summary = { nowNy, quiet: p.quiet, seeded: input.firstRun, events: [...claimed], messages: input.firstRun ? 0 : outgoing.length, ...result, snapshot: p.snapshotUpserts.length, ranks: p.rankUpserts.length };
+    if (input.firstRun || claimed.size || p.snapshotUpserts.length || p.rankUpserts.length || result.failed) {
       await db("push_runs", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ dry: false, summary }) });
       await db(`push_runs?started_at=lt.${enc(new Date(Date.now() - 30 * 86400000).toISOString())}`, { method: "DELETE" });
       await db(`push_sent?sent_at=lt.${enc(new Date(Date.now() - 60 * 86400000).toISOString())}`, { method: "DELETE" });

@@ -38,13 +38,15 @@ export function useAlertSync() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, key]);
 
-  // Tapping an alert opens its game (or the Map-SO tab for the weekly recap).
+  // Tapping an alert opens its game, the team (standings), or the Map-SO tab (weekly recap).
   const response = Notifications.useLastNotificationResponse();
   useEffect(() => {
     const data = response?.notification.request.content.data as { league?: string; gameId?: string } | undefined;
     if (!data) return;
     if (data.league && data.gameId) {
       router.push({ pathname: '/game/[league]/[id]', params: { league: data.league, id: data.gameId } });
+    } else if (data.league) {
+      router.push({ pathname: '/team/[league]', params: { league: data.league } });
     } else {
       router.navigate('/club');
     }

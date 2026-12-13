@@ -10,6 +10,7 @@ import { ALERT_KINDS, AlertKind, useFollow } from '@/state/follow';
 
 const LABELS: Record<AlertKind, { title: string; detail: string }> = {
   final: { title: 'Final scores', detail: 'When the league posts the result' },
+  standings: { title: 'Standings', detail: 'When the team moves up or down in the division' },
   gameday: { title: 'Game day', detail: 'Morning of each game: time and gym' },
   change: { title: 'Schedule changes', detail: 'New time, date or gym, or a cancellation' },
   recap: { title: 'Weekly recap', detail: 'Monday morning: last week’s results' },
@@ -44,7 +45,7 @@ export default function NotificationsScreen() {
           <>
             <T variant="title" style={{ fontSize: 28 }}>Get game alerts?</T>
             <T variant="secondary">
-              Final scores, game-day reminders with the gym, schedule changes and a Monday recap. You choose which ones, per team.
+              Final scores, standings moves, game-day reminders with the gym, schedule changes and a Monday recap. You choose which ones, per team.
             </T>
           </>
         ) : null}
