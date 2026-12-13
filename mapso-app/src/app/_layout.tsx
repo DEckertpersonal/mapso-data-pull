@@ -5,6 +5,7 @@ import { useColorScheme } from 'react-native';
 
 import { Colors } from '@/constants/theme';
 import { useAlertSync } from '@/hooks/use-alerts';
+import { useOtaUpdates } from '@/hooks/use-ota-updates';
 import { FollowProvider, useFollow } from '@/state/follow';
 
 SplashScreen.preventAutoHideAsync();
@@ -14,6 +15,7 @@ function Navigator() {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const c = Colors[scheme];
   useAlertSync();
+  useOtaUpdates();
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();

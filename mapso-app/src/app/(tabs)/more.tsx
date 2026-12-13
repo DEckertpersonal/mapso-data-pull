@@ -5,6 +5,7 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { Card, Logo, Screen, SectionTitle, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { otaLabel } from '@/hooks/use-ota-updates';
 import { useTheme } from '@/hooks/use-theme';
 import { divisionShort } from '@/lib/divisions';
 import { previousSeason } from '@/lib/history';
@@ -66,7 +67,10 @@ export default function MoreScreen() {
 
       <View style={{ marginTop: Spacing.lg, alignItems: 'center', gap: 2 }}>
         <Logo height={44} style={{ marginBottom: Spacing.sm }} />
-        <T variant="caption">MAPSO Hoops {Constants.expoConfig?.version}</T>
+        <T variant="caption">
+          MAPSO Hoops {Constants.expoConfig?.version}
+          {otaLabel() ? ` · ${otaLabel()}` : ''}
+        </T>
         <T variant="caption">Scores from jbl-hoops.com. Not an official JBL app.</T>
         <T variant="caption">No accounts, no tracking, no personal data.</T>
       </View>
