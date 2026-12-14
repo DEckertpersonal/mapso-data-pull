@@ -172,6 +172,30 @@ export async function fetchStandings(league: string, season = CURRENT_SEASON): P
     .sort((a, b) => b.points - a.points || b.wins - a.wins || b.diff - a.diff || a.team.localeCompare(b.team));
 }
 
+/** One team's current record, for every division at once. */
+export interface TeamRecord {
+  league: string;
+  team: string; // Team_Clean, same as the schedule's team names
+  wins: number;
+  loss: number;
+  tie: number;
+}
+
+export async function fetchRecords(season = CURRENT_SEASON): Promise<TeamRecord[]> {
+  const { data, error } = await supabase
+    .from('v2_standings')
+    .select('League,Team_Clean,Wins,Loss,Tie')
+    .eq('Season', season);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r: Record<string, unknown>) => ({
+    league: str(r.League),
+    team: str(r.Team_Clean),
+    wins: num(r.Wins),
+    loss: num(r.Loss),
+    tie: num(r.Tie),
+  }));
+}
+
 export async function fetchVenues(): Promise<Venue[]> {
   const { data, error } = await supabase.from('ref_venues').select('location,short_name_alt,facility');
   if (error) throw new Error(error.message);

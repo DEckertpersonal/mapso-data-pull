@@ -1,14 +1,16 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { SeasonStats } from '@/components/season-stats';
+import { TeamName } from '@/components/team-name';
 import { Card, Loading, Pill, SectionTitle, T, TeamBadge } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { openInMaps, useClubTeams, useDivisionGames, useVenues, venueLabel } from '@/hooks/use-data';
+import { openInMaps, useClubTeams, useDivisionGames, useTeamNames, useVenues, venueLabel } from '@/hooks/use-data';
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme';
 import { Game, gameStatus } from '@/lib/api';
 import { isMapSo, ordinal } from '@/lib/divisions';
-import { clock, countdown, friendlyDay, monthDay, weekday } from '@/lib/time';
+import { clock, countdown, friendlyDay, numericMonthDay, weekday } from '@/lib/time';
 
 function opponentOf(g: Game) {
   const home = isMapSo(g.home);
@@ -23,6 +25,7 @@ function openGame(g: Game) {
 export function TeamOverview({ league }: { league: string }) {
   const t = useTheme();
   const venues = useVenues();
+  const names = useTeamNames();
   const club = useClubTeams();
   const games = useDivisionGames(league);
   const now = useNow();
@@ -53,11 +56,9 @@ export function TeamOverview({ league }: { league: string }) {
             <T variant="caption">{countdown(new Date(next.start), new Date(now))}</T>
           </View>
           <View style={[styles.rowStart, { marginTop: Spacing.md }]}>
-            <TeamBadge name={opponentOf(next).name} size={44} />
+            <TeamBadge name={opponentOf(next).name} town={names.town(next.league, opponentOf(next).name)} size={44} />
             <View style={{ flex: 1 }}>
-              <T variant="heading">
-                {opponentOf(next).prefix} {opponentOf(next).name}
-              </T>
+              <TeamName league={next.league} name={opponentOf(next).name} prefix={opponentOf(next).prefix} variant="heading" />
               <T variant="secondary">
                 {friendlyDay(new Date(next.start))} · {clock(new Date(next.start))}
               </T>
@@ -65,18 +66,19 @@ export function TeamOverview({ league }: { league: string }) {
           </View>
           <Pressable
             accessibilityRole="link"
-            accessibilityHint="Opens directions in Maps"
+            accessibilityLabel={`Directions to ${venueLabel(next.location, venues)}`}
+            accessibilityHint="Opens Google Maps"
             onPress={() => openInMaps(next.location, venues)}
+            hitSlop={8}
             style={[styles.gym, { borderColor: t.border }]}>
-            <T variant="label" style={{ color: t.accent }} numberOfLines={1}>
-              {venueLabel(next.location, venues)}
-            </T>
-            <T variant="caption">Directions</T>
+            <T variant="label" style={{ color: t.accent }}>Directions</T>
           </Pressable>
         </Card>
       ) : null}
 
       {last ? <LastResult game={last} /> : null}
+
+      <SeasonStats league={league} team="Map-SO" />
 
       <SectionTitle>Schedule</SectionTitle>
       <Card style={{ paddingVertical: Spacing.xs }}>
@@ -101,6 +103,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 function LastResult({ game }: { game: Game }) {
   const t = useTheme();
+  const names = useTeamNames();
   const o = opponentOf(game);
   const status = gameStatus(game);
   const won = o.us > o.them;
@@ -111,11 +114,9 @@ function LastResult({ game }: { game: Game }) {
         <T variant="caption">{friendlyDay(new Date(game.start))}</T>
       </View>
       <View style={[styles.rowStart, { marginTop: Spacing.md }]}>
-        <TeamBadge name={o.name} size={44} />
+        <TeamBadge name={o.name} town={names.town(game.league, o.name)} size={44} />
         <View style={{ flex: 1 }}>
-          <T variant="heading">
-            {o.prefix} {o.name}
-          </T>
+          <TeamName league={game.league} name={o.name} prefix={o.prefix} variant="heading" />
           {status === 'pending' ? (
             <T variant="secondary" style={{ color: t.pending }}>Score pending</T>
           ) : (
@@ -151,13 +152,13 @@ function ScheduleRow({ game, divider }: { game: Game; divider: boolean }) {
     <Pressable
       onPress={() => openGame(game)}
       style={({ pressed }) => [styles.schedRow, divider && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }, pressed && { opacity: 0.6 }]}>
-      <View style={{ width: 64 }}>
+      <View style={{ width: 48 }}>
         <T variant="caption">{weekday(d)}</T>
-        <T variant="label">{monthDay(d)}</T>
+        <T variant="caption" style={{ fontVariant: ['tabular-nums'] }}>{numericMonthDay(d)}</T>
       </View>
-      <T variant="body" numberOfLines={1} style={{ flex: 1 }}>
-        {o.prefix} {o.name}
-      </T>
+      <View style={{ flex: 1, flexDirection: 'row' }}>
+        <TeamName league={game.league} name={o.name} prefix={o.prefix} />
+      </View>
       <T variant="label" style={{ color, fontVariant: ['tabular-nums'] }}>{right}</T>
     </Pressable>
   );

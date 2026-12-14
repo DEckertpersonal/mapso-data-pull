@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { SeasonStats } from '@/components/season-stats';
 import { Card, Empty, Loading, Pill, Screen, SectionTitle, T, TeamBadge } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { openInMaps, useDivisionGames, useHistory, useStandings, useTeamNames, useVenues, venueLabel } from '@/hooks/use-data';
@@ -10,7 +11,7 @@ import { Game, gameStatus } from '@/lib/api';
 import { divisionName, isMapSo, ordinal, parseDivisionCode } from '@/lib/divisions';
 import { lastSeasonMeetings, previousSeason } from '@/lib/history';
 import { CURRENT_SEASON } from '@/lib/supabase';
-import { homeGyms, rankedStats, sideOf, TeamResult } from '@/lib/team-profile';
+import { homeGyms, sideOf, TeamResult } from '@/lib/team-profile';
 import { clock, countdown, friendlyDay, monthDay, weekday } from '@/lib/time';
 
 function openGame(g: Game) {
@@ -35,7 +36,6 @@ export default function TeamProfileScreen() {
   const mine = all.filter(g => g.home === team || g.away === team);
   const results = mine.map(g => sideOf(g, team)).filter((r): r is TeamResult => r.result != null);
   const next = mine.find(g => gameStatus(g, now) === 'upcoming');
-  const stats = rankedStats(team, all, table);
   const gyms = homeGyms(team, all);
   const vsMapSo = mine.filter(g => isMapSo(g.home) || isMapSo(g.away));
   const town = names.town(league, team);
@@ -93,21 +93,7 @@ export default function TeamProfileScreen() {
           </Card>
         ) : null}
 
-        {stats.length > 0 ? (
-          <>
-            <SectionTitle>Season stats</SectionTitle>
-            <Card style={{ paddingVertical: Spacing.xs }}>
-              {stats.map((s, i) => (
-                <View key={s.label} style={[styles.statRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }]}>
-                  <T variant="body" style={{ flex: 1 }}>{s.label}</T>
-                  <T variant="label" style={{ fontVariant: ['tabular-nums'] }}>{s.value}</T>
-                  <T variant="caption" style={{ width: 72, textAlign: 'right' }}>{s.rank ? `${ordinal(s.rank)} of ${s.of}` : ''}</T>
-                </View>
-              ))}
-            </Card>
-            <T variant="caption">Ranked within {divisionName(league)}. Strength of schedule is the winning percentage of the teams they have played.</T>
-          </>
-        ) : null}
+        <SeasonStats league={league} team={team} />
 
         {results.length > 0 ? (
           <>
@@ -158,7 +144,7 @@ export default function TeamProfileScreen() {
                 <Pressable
                   key={loc}
                   accessibilityRole="link"
-                  accessibilityHint="Opens directions in Maps"
+                  accessibilityHint="Opens Google Maps"
                   onPress={() => openInMaps(loc, venues)}
                   style={({ pressed }) => [styles.schedRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }, pressed && { opacity: 0.6 }]}>
                   <T variant="body" style={{ flex: 1 }} numberOfLines={1}>{venueLabel(loc, venues)}</T>
@@ -263,7 +249,6 @@ const styles = StyleSheet.create({
   formRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   formChip: { width: 24, height: 24, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  statRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.md },
   schedRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.md },
   bar: { width: '100%', minWidth: 10, borderRadius: 3 },
 });

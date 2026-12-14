@@ -36,6 +36,7 @@ function Navigator() {
         <Stack.Screen name="history" options={{ title: '' }} />
         <Stack.Screen name="rules" options={{ title: '' }} />
         <Stack.Screen name="privacy" options={{ title: '' }} />
+        <Stack.Screen name="stats" options={{ title: '' }} />
       </Stack>
     </ThemeProvider>
   );

@@ -40,6 +40,7 @@ export default function MoreScreen() {
       <Group>
         <Row label="Teams I follow" detail={following} onPress={() => router.push('/teams')} />
         <Row divider label="Notifications" onPress={() => router.push('/notifications')} />
+        <Row divider label="Data dictionary" detail="Standings stats" onPress={() => router.push('/stats')} />
       </Group>
 
       <SectionTitle>League</SectionTitle>

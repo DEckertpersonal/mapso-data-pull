@@ -54,6 +54,7 @@ export function Screen({
   subtitle,
   onTitlePress,
   onSubtitlePress,
+  titleAccessory,
   right,
   children,
   updatedAt,
@@ -68,6 +69,8 @@ export function Screen({
   onTitlePress?: () => void;
   /** Makes the subtitle a menu button (accent color and a chevron). */
   onSubtitlePress?: () => void;
+  /** Shown right after the title, e.g. a help button. */
+  titleAccessory?: ReactNode;
   right?: ReactNode;
   children: ReactNode;
   updatedAt?: Date | null;
@@ -93,9 +96,12 @@ export function Screen({
               <Chevron size={20} color={t.text} />
             </Pressable>
           ) : (
-            <T variant="title" accessibilityRole="header">
-              {title}
-            </T>
+            <View style={styles.menuRow}>
+              <T variant="title" accessibilityRole="header">
+                {title}
+              </T>
+              {titleAccessory}
+            </View>
           )}
           {subtitle && onSubtitlePress ? (
             <Pressable accessibilityRole="button" accessibilityHint="Switch team" onPress={onSubtitlePress} hitSlop={8} style={({ pressed }) => [styles.menuRow, pressed && { opacity: 0.6 }]}>

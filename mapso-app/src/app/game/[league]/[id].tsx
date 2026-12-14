@@ -2,6 +2,8 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { PENDING_NOTE } from '@/components/game-card';
+import { StatsHelpLink } from '@/components/season-stats';
+import { SeasonToDate } from '@/components/season-to-date';
 import { Card, Empty, Loading, Pill, SectionTitle, T, TeamBadge } from '@/components/ui';
 import { Readable, Spacing } from '@/constants/theme';
 import { openInMaps, useDivisionGames, useHistory, useStandings, useTeamNames, useVenues, venueLabel } from '@/hooks/use-data';
@@ -9,10 +11,11 @@ import { useTheme } from '@/hooks/use-theme';
 import { Game, gameStatus, PastGame, Standing } from '@/lib/api';
 import { divisionName, ordinal, parseDivisionCode } from '@/lib/divisions';
 import { lastSeasonMeetings, previousSeason } from '@/lib/history';
+import { STAT_COLS, statLeader, statRows, type StatRow } from '@/lib/team-stats';
 import { openTeam } from '@/lib/team-profile';
 import { clock, friendlyDay, monthDay } from '@/lib/time';
 
-function Side({ league, town, name, score, showScore, won, label, standing, place }: { league: string; town?: string; name: string; score: number; showScore: boolean; won: boolean; label: string; standing?: Standing; place?: number }) {
+function Side({ league, town, name, display, score, showScore, won, label, standing, place }: { league: string; town?: string; name: string; display: string; score: number; showScore: boolean; won: boolean; label: string; standing?: Standing; place?: number }) {
   const t = useTheme();
   return (
     <Pressable
@@ -21,7 +24,7 @@ function Side({ league, town, name, score, showScore, won, label, standing, plac
       onPress={() => openTeam(league, name)}
       style={({ pressed }) => [styles.side, pressed && { opacity: 0.6 }]}>
       <TeamBadge name={name} town={town} size={56} />
-      <T variant="label" numberOfLines={2} style={{ textAlign: 'center' }}>{name}</T>
+      <T variant="label" numberOfLines={2} style={{ textAlign: 'center' }}>{display}</T>
       <T variant="caption">
         {label}
         {standing ? ` · ${standing.wins}-${standing.loss}${standing.tie ? `-${standing.tie}` : ''}` : ''}
@@ -55,8 +58,9 @@ export default function GameScreen() {
   );
 
   const upcoming = status === 'upcoming';
-  const awayRow = table[find(game.away)];
-  const homeRow = table[find(game.home)];
+  const statTable = statRows(table, games.data ?? []);
+  const awayRow = statTable[find(game.away)];
+  const homeRow = statTable[find(game.home)];
 
   return (
     <ScrollView style={{ backgroundColor: t.background }} contentContainerStyle={[styles.body, Readable]} contentInsetAdjustmentBehavior="automatic">
@@ -68,9 +72,9 @@ export default function GameScreen() {
           <T variant="caption">{divisionName(league)}</T>
         </View>
         <View style={styles.sides}>
-          <Side league={league} town={names.town(league, game.away)} name={game.away} label="Away" score={game.awayScore} showScore={final} won={final && game.awayScore > game.homeScore} standing={table[find(game.away)]} place={find(game.away) + 1} />
+          <Side league={league} town={names.town(league, game.away)} name={game.away} display={names.plain(league, game.away)} label="Away" score={game.awayScore} showScore={final} won={final && game.awayScore > game.homeScore} standing={table[find(game.away)]} place={find(game.away) + 1} />
           <T variant="heading" style={{ color: t.textSecondary, marginTop: 20 }}>@</T>
-          <Side league={league} town={names.town(league, game.home)} name={game.home} label="Home" score={game.homeScore} showScore={final} won={final && game.homeScore > game.awayScore} standing={table[find(game.home)]} place={find(game.home) + 1} />
+          <Side league={league} town={names.town(league, game.home)} name={game.home} display={names.plain(league, game.home)} label="Home" score={game.homeScore} showScore={final} won={final && game.homeScore > game.awayScore} standing={table[find(game.home)]} place={find(game.home) + 1} />
         </View>
         {status === 'pending' ? <T variant="caption" style={{ textAlign: 'center', color: t.pending, marginTop: Spacing.sm }}>{PENDING_NOTE}</T> : null}
       </Card>
@@ -86,8 +90,8 @@ export default function GameScreen() {
         <>
           <SectionTitle>Matchup</SectionTitle>
           <Matchup
-            away={names.compact(league, game.away)}
-            home={names.compact(league, game.home)}
+            away={names.plain(league, game.away)}
+            home={names.plain(league, game.home)}
             awayRow={awayRow}
             homeRow={homeRow}
             awayPlace={find(game.away) + 1}
@@ -95,6 +99,8 @@ export default function GameScreen() {
           />
         </>
       ) : null}
+
+      {upcoming ? <SeasonToDate game={game} games={games.data ?? []} awayRow={awayRow} homeRow={homeRow} /> : null}
 
       <LastSeason league={league} away={game.away} home={game.home} history={history.data ?? []} />
 
@@ -120,44 +126,70 @@ export default function GameScreen() {
   );
 }
 
-const perGame = (n: number, gp: number) => (gp > 0 ? (n / gp).toFixed(1) : '--');
-
-/** Side-by-side numbers for an upcoming game (the website's Game Preview comparison). */
-function Matchup({ away, home, awayRow, homeRow, awayPlace, homePlace }: { away: string; home: string; awayRow?: Standing; homeRow?: Standing; awayPlace: number; homePlace: number }) {
+/** Side-by-side season numbers for an upcoming game; the leader in each row is highlighted. */
+function Matchup({ away, home, awayRow, homeRow, awayPlace, homePlace }: { away: string; home: string; awayRow?: StatRow; homeRow?: StatRow; awayPlace: number; homePlace: number }) {
   const t = useTheme();
-  const rec = (s?: Standing) => (s ? `${s.wins}-${s.loss}${s.tie ? `-${s.tie}` : ''}` : '--');
-  const played = (s?: Standing) => (s?.gp ?? 0) > 0;
+  const rec = (s?: StatRow) => (s ? `${s.wins}-${s.loss}${s.tie ? `-${s.tie}` : ''}` : '--');
+  const played = (s?: StatRow) => (s?.gp ?? 0) > 0;
+  const both = played(awayRow) && played(homeRow);
+  // label, away value, home value, leader (-1 away, 1 home, 0 neither)
   const rows: [string, string, string, number][] = [
-    // label, away value, home value, which side is better (-1 away, 1 home, 0 neither)
     ['Record', rec(awayRow), rec(homeRow), 0],
-    ['Place', played(awayRow) ? ordinal(awayPlace) : '--', played(homeRow) ? ordinal(homePlace) : '--', played(awayRow) && played(homeRow) ? Math.sign(awayPlace - homePlace) : 0],
-    ['Points per game', perGame(awayRow?.pf ?? 0, awayRow?.gp ?? 0), perGame(homeRow?.pf ?? 0, homeRow?.gp ?? 0), 0],
-    ['Allowed per game', perGame(awayRow?.pa ?? 0, awayRow?.gp ?? 0), perGame(homeRow?.pa ?? 0, homeRow?.gp ?? 0), 0],
-    ['Point difference', played(awayRow) ? signed(awayRow!.diff) : '--', played(homeRow) ? signed(homeRow!.diff) : '--', 0],
+    ['Place', played(awayRow) ? ordinal(awayPlace) : '--', played(homeRow) ? ordinal(homePlace) : '--', both ? Math.sign(awayPlace - homePlace) : 0],
+    ...STAT_COLS.map((c): [string, string, string, number] => [
+      c.name,
+      awayRow ? c.text(awayRow) : '--',
+      homeRow ? c.text(homeRow) : '--',
+      statLeader(c, awayRow, homeRow),
+    ]),
     ['Streak', awayRow?.streak || '--', homeRow?.streak || '--', 0],
   ];
+  const leads = (side: number) => rows.filter(r => r[3] === side).length;
+  const Value = ({ text, lead, right }: { text: string; lead: boolean; right?: boolean }) => (
+    <View style={[styles.cmpSide, { alignItems: right ? 'flex-end' : 'flex-start' }]}>
+      <T
+        variant="body"
+        style={[styles.cmpNum, lead && { fontWeight: '700', color: t.win, backgroundColor: t.winSoft, borderRadius: 6, overflow: 'hidden', paddingHorizontal: 6 }, !lead && { paddingHorizontal: 6 }]}>
+        {text}
+      </T>
+    </View>
+  );
   return (
     <Card style={{ paddingVertical: Spacing.sm }}>
       <View style={styles.cmpRow}>
-        <T variant="label" numberOfLines={1} style={styles.cmpSide}>{away}</T>
+        <View style={styles.cmpSide}>
+          <T variant="label" numberOfLines={1}>{away}</T>
+          {both ? <T variant="caption">Leads {leads(-1)}</T> : null}
+        </View>
         <View style={styles.cmpMid} />
-        <T variant="label" numberOfLines={1} style={[styles.cmpSide, { textAlign: 'right' }]}>{home}</T>
+        <View style={[styles.cmpSide, { alignItems: 'flex-end' }]}>
+          <T variant="label" numberOfLines={1}>{home}</T>
+          {both ? <T variant="caption">Leads {leads(1)}</T> : null}
+        </View>
       </View>
       {rows.map(([label, a, h, better]) => (
         <View key={label} style={[styles.cmpRow, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }]}>
-          <T variant="body" style={[styles.cmpSide, styles.cmpNum, better === -1 && { fontWeight: '700' }]}>{a}</T>
+          <Value text={a} lead={better === -1} />
           <T variant="caption" style={styles.cmpMid}>{label}</T>
-          <T variant="body" style={[styles.cmpSide, styles.cmpNum, { textAlign: 'right' }, better === 1 && { fontWeight: '700' }]}>{h}</T>
+          <Value text={h} lead={better === 1} right />
         </View>
       ))}
       {!played(awayRow) && !played(homeRow) ? (
         <T variant="caption" style={{ textAlign: 'center', marginTop: Spacing.xs }}>Numbers fill in after each team’s first game.</T>
-      ) : null}
+      ) : (
+        <View style={{ alignItems: 'center', marginTop: Spacing.sm, gap: 2 }}>
+          <T variant="caption" style={{ textAlign: 'center' }}>Highlighted: the better number in each row.</T>
+          <StatsHelpLink />
+        </View>
+      )}
     </Card>
   );
 }
 
-const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
+
+
+/** Keeps "Map-SO 48" on one line when the text wraps. */
+const nbsp = (s: string) => s.replace(/ /g, '\u00A0').replace(/-/g, '\u2011');
 
 /** Last season's meetings of these two teams, when last season's division is on file. */
 function LastSeason({ league, away, home, history }: { league: string; away: string; home: string; history: PastGame[] }) {
@@ -178,12 +210,14 @@ function LastSeason({ league, away, home, history }: { league: string; away: str
     <>
       <SectionTitle>Last season</SectionTitle>
       {games.length === 0 ? (
-        <Empty title="These teams did not meet last season" />
+        <Empty title={`These teams did not meet in the ${prev} regular season`} />
       ) : (
         <Card style={{ paddingVertical: Spacing.sm }}>
           <T variant="label">{summary}</T>
           <T variant="caption" style={{ marginTop: 2 }}>
-            {prev} · {divisionName(games[0].league)} · Combined: {away} {pts(away)}, {home} {pts(home)}
+            {prev} · {divisionName(games[0].league)} ·{' '}
+            <T variant="caption" style={wa > wh ? { fontWeight: '700', color: t.text } : undefined}>{nbsp(`${away} ${pts(away)}`)}</T>,{' '}
+            <T variant="caption" style={wh > wa ? { fontWeight: '700', color: t.text } : undefined}>{nbsp(`${home} ${pts(home)}`)}</T>
           </T>
           {games.map(g => {
             return (

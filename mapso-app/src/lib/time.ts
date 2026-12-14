@@ -40,6 +40,9 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 export const weekday = (d: Date) => DAYS[d.getDay()];
 export const monthDay = (d: Date) => `${MONTHS[d.getMonth()]} ${d.getDate()}`;
 
+/** "01/10" */
+export const numericMonthDay = (d: Date) => `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+
 export function clock(d: Date): string {
   const h = d.getHours() % 12 || 12;
   return `${h}:${String(d.getMinutes()).padStart(2, '0')} ${d.getHours() < 12 ? 'AM' : 'PM'}`;

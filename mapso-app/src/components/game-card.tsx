@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import { TeamName } from '@/components/team-name';
 import { Card, Pill, T, TeamBadge } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTeamNames, useVenues, venueLabel } from '@/hooks/use-data';
@@ -18,9 +19,9 @@ function TeamLine({ league, name, score, showScore, won }: { league: string; nam
   return (
     <View style={styles.teamLine}>
       <TeamBadge name={name} town={names.town(league, name)} size={26} />
-      <T variant="body" numberOfLines={1} style={[styles.teamName, (won || ours) && { fontWeight: '700' }]}>
-        {name}
-      </T>
+      <View style={styles.teamName}>
+        <TeamName league={league} name={name} style={(won || ours) ? { fontWeight: '700' } : undefined} />
+      </View>
       {showScore ? (
         <T variant="body" style={[styles.score, { color: won ? t.text : t.textSecondary }, won && { fontWeight: '800' }]}>
           {score}
@@ -67,6 +68,6 @@ export function GameCard({ game, showDate = false, showDivision = false }: { gam
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.sm },
   teamLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: 4 },
-  teamName: { flex: 1 },
+  teamName: { flex: 1, flexDirection: 'row' },
   score: { fontSize: 20, minWidth: 32, textAlign: 'right', fontVariant: ['tabular-nums'] },
 });
