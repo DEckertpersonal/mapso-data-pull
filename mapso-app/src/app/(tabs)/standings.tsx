@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { PickTeamPrompt, useTeamMenu } from '@/components/team-switcher';
+import { CELL_TEXT, COLUMN_GAP, TABLE_INSET, useTableMetrics } from '@/components/table';
 import { Card, Empty, Loading, Screen, Segmented, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useClubTeams, useDivisionGames, useStandings, useTeamNames } from '@/hooks/use-data';
@@ -18,9 +19,6 @@ type Row = StatRow;
 type Col = StatCol;
 const COLS = STAT_COLS;
 
-const ROW_H = 40;
-const RANK_W = 24;
-const TEAM_W = 112; // fits 12 characters (see useTeamNames().short)
 
 function showHelp() {
   Alert.alert(
@@ -75,6 +73,8 @@ function DivisionTable() {
   const q = useStandings(selected);
   const games = useDivisionGames(selected);
   const names = useTeamNames();
+  const m = useTableMetrics();
+  const [pressed, setPressed] = useState<string | null>(null);
   const [sort, setSort] = useState<{ key: string; desc: boolean } | null>(null);
   const withRatings = useMemo(() => statRows(q.data ?? [], games.data ?? []), [q.data, games.data]);
   if (!selected) return <PickTeamPrompt />;
@@ -93,11 +93,7 @@ function DivisionTable() {
   const tap = (c: Col) =>
     setSort(sort?.key === c.key ? { key: c.key, desc: !sort.desc } : { key: c.key, desc: !c.lowFirst });
 
-  const rowStyle = (ours: boolean, first: boolean) => [
-    styles.cellRow,
-    !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border },
-    ours && { backgroundColor: t.highlight },
-  ];
+  const ourRow = (team: string) => isMapSo(team);
 
   return (
     <>
@@ -106,56 +102,63 @@ function DivisionTable() {
       {q.data ? (
         <Card style={{ paddingHorizontal: 0, paddingVertical: Spacing.xs, overflow: 'hidden' }}>
           <View style={{ flexDirection: 'row' }}>
-            {/* Frozen: rank and team */}
-            <View style={{ width: Spacing.md + RANK_W + TEAM_W, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: t.border }}>
-              <View style={[styles.cellRow, { paddingLeft: Spacing.md }]}>
-                <Pressable accessibilityRole="button" accessibilityLabel="Official order" onPress={() => setSort(null)} hitSlop={6}>
-                  <T variant="caption" style={[{ width: RANK_W, fontWeight: '700' }, !sort && { color: t.accent }]}>#</T>
-                </Pressable>
-                <T variant="caption" style={{ fontWeight: '700' }}>Team</T>
-              </View>
-              {rows.map(r => {
-                const ours = isMapSo(r.team);
-                return (
-                  <Pressable
-                    key={r.team}
-                    accessibilityRole="button"
-                    accessibilityHint="Opens this team's page"
-                    onPress={() => openTeam(selected, r.team)}
-                    style={({ pressed }) => [rowStyle(ours, false), { paddingLeft: Spacing.md }, pressed && { opacity: 0.6 }]}>
-                    <T variant="caption" style={{ width: RANK_W }}>{r.rank ?? '-'}</T>
-                    <T variant="body" numberOfLines={1} style={[{ width: TEAM_W - 4, fontSize: 15 }, ours && { fontWeight: '700' }]}>
-                      {names.short(selected, r.team)}
-                    </T>
+            {/* Frozen: rank and team. Laid out column by column, so each column is as wide as its widest cell. */}
+            <View style={{ flexDirection: 'row', borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: t.border }}>
+              <Column
+                first
+                header={
+                  <Pressable accessibilityRole="button" accessibilityLabel="Official order" onPress={() => setSort(null)} hitSlop={8}>
+                    <T variant="caption" {...CELL_TEXT} style={[styles.head, !sort && { color: t.accent }]}>#</T>
                   </Pressable>
-                );
-              })}
+                }
+                rows={rows}
+                pressed={pressed}
+                onPress={r => openTeam(selected, r.team)}
+                onPressed={setPressed}
+                cell={r => <T variant="caption" {...CELL_TEXT} style={styles.num}>{r.rank ?? '-'}</T>}
+              />
+              <Column
+                last
+                header={<T variant="caption" {...CELL_TEXT} style={styles.head}>Team</T>}
+                rows={rows}
+                pressed={pressed}
+                onPress={r => openTeam(selected, r.team)}
+                onPressed={setPressed}
+                cell={r => (
+                  <T variant="body" {...CELL_TEXT} style={[styles.cell, { maxWidth: m.w(104) }, ourRow(r.team) && { fontWeight: '700' }]}>
+                    {names.short(selected, r.team)}
+                  </T>
+                )}
+              />
             </View>
             {/* Scrolls sideways */}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }}>
-              <View>
-                <View style={[styles.cellRow, { paddingRight: Spacing.md }]}>
-                  {COLS.map(c => {
-                    const on = sort?.key === c.key;
-                    return (
-                      <Pressable key={c.key} accessibilityRole="button" accessibilityLabel={`Sort by ${c.key}`} onPress={() => tap(c)} hitSlop={4}>
-                        <T variant="caption" style={[styles.num, { width: c.width, fontWeight: '700' }, on && { color: t.accent }]}>
-                          {on ? (sort.desc ? '▾' : '▴') : ''}{c.key}
-                        </T>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-                {rows.map(r => {
-                  const ours = isMapSo(r.team);
+              <View style={{ flexDirection: 'row' }}>
+                {COLS.map((c, i) => {
+                  const on = sort?.key === c.key;
                   return (
-                    <Pressable key={r.team} onPress={() => openTeam(selected, r.team)} style={({ pressed }) => [rowStyle(ours, false), { paddingRight: Spacing.md }, pressed && { opacity: 0.6 }]}>
-                      {COLS.map(c => (
-                        <T key={c.key} variant="body" style={[styles.num, { width: c.width, fontSize: 15 }, (c.bold || sort?.key === c.key) && { fontWeight: '700' }]}>
+                    <Column
+                      key={c.key}
+                      last={i === COLS.length - 1}
+                      header={
+                        <Pressable accessibilityRole="button" accessibilityLabel={`Sort by ${c.name}`} onPress={() => tap(c)} hitSlop={8}>
+                          <T variant="caption" {...CELL_TEXT} style={[styles.head, styles.num, on && { color: t.accent }]}>
+                            {/* The arrow always takes its space, so sorting never shifts the columns. */}
+                            <T variant="caption" style={{ color: on ? t.accent : 'transparent' }}>{on && !sort.desc ? '▴' : '▾'}</T>
+                            {c.key}
+                          </T>
+                        </Pressable>
+                      }
+                      rows={rows}
+                      pressed={pressed}
+                      onPress={r => openTeam(selected, r.team)}
+                      onPressed={setPressed}
+                      cell={r => (
+                        <T variant="body" {...CELL_TEXT} style={[styles.cell, styles.num, (c.bold || on) && { fontWeight: '700' }]}>
                           {c.text(r)}
                         </T>
-                      ))}
-                    </Pressable>
+                      )}
+                    />
                   );
                 })}
               </View>
@@ -168,8 +171,60 @@ function DivisionTable() {
   );
 }
 
+/**
+ * One table column: a header cell and one cell per row, stacked. The column takes the width of
+ * its widest cell, and every column has the same gap (COLUMN_GAP), so text never wraps or crowds.
+ */
+function Column<R extends { team: string }>({
+  header,
+  rows,
+  cell,
+  onPress,
+  pressed,
+  onPressed,
+  first,
+  last,
+}: {
+  header: ReactNode;
+  rows: R[];
+  cell: (r: R) => ReactNode;
+  onPress: (r: R) => void;
+  pressed: string | null;
+  onPressed: (team: string | null) => void;
+  first?: boolean;
+  last?: boolean;
+}) {
+  const t = useTheme();
+  const m = useTableMetrics();
+  const pad = { paddingLeft: first ? TABLE_INSET : COLUMN_GAP / 2, paddingRight: last ? TABLE_INSET : COLUMN_GAP / 2 };
+  return (
+    <View>
+      <View style={[styles.cellBox, pad, { height: m.rowHeight }]}>{header}</View>
+      {rows.map(r => (
+        <Pressable
+          key={r.team}
+          accessibilityRole="button"
+          accessibilityHint="Opens this team's page"
+          onPress={() => onPress(r)}
+          onPressIn={() => onPressed(r.team)}
+          onPressOut={() => onPressed(null)}
+          style={[
+            styles.cellBox,
+            pad,
+            { height: m.rowHeight, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border },
+            isMapSo(r.team) && { backgroundColor: t.highlight },
+            pressed === r.team && { opacity: 0.6 },
+          ]}>
+          {cell(r)}
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 function ClubTable() {
   const t = useTheme();
+  const m = useTableMetrics();
   const q = useClubTeams();
   if (q.loading && !q.data) return <Loading />;
   if (q.error) return <Empty title="Couldn’t load standings" body="Pull down to try again." />;
@@ -181,18 +236,18 @@ function ClubTable() {
     <>
       <Card style={{ paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm }}>
         <View style={styles.row}>
-          <T variant="caption" style={{ flex: 1, fontWeight: '700' }}>Team</T>
-          <T variant="caption" style={[styles.num, { width: 52, fontWeight: '700' }]}>W-L</T>
-          <T variant="caption" style={[styles.num, { width: 56, fontWeight: '700' }]}>Place</T>
+          <T variant="caption" {...CELL_TEXT} style={[styles.head, { flex: 1 }]}>Team</T>
+          <T variant="caption" {...CELL_TEXT} style={[styles.head, styles.num, { width: m.w(48) }]}>W-L</T>
+          <T variant="caption" {...CELL_TEXT} style={[styles.head, styles.num, { width: m.w(48) }]}>Place</T>
         </View>
         {rows.map(r => (
           <Pressable
             key={r.league}
             onPress={() => router.push({ pathname: '/team/[league]', params: { league: r.league } })}
             style={({ pressed }) => [styles.row, styles.divider, { borderTopColor: t.border }, pressed && { opacity: 0.6 }]}>
-            <T variant="body" style={{ flex: 1, fontSize: 15, fontWeight: '600' }} numberOfLines={1}>{divisionName(r.league)}</T>
-            <T variant="body" style={[styles.num, { width: 52, fontSize: 15 }]}>{r.wins}-{r.loss}{r.tie ? `-${r.tie}` : ''}</T>
-            <T variant="body" style={[styles.num, { width: 56, fontSize: 15 }]}>
+            <T variant="body" {...CELL_TEXT} style={[styles.cell, { flex: 1, fontWeight: '600' }]}>{divisionName(r.league)}</T>
+            <T variant="body" {...CELL_TEXT} style={[styles.cell, styles.num, { width: m.w(48) }]}>{r.wins}-{r.loss}{r.tie ? `-${r.tie}` : ''}</T>
+            <T variant="body" {...CELL_TEXT} style={[styles.cell, styles.num, { width: m.w(48) }]}>
               {r.wins + r.loss + r.tie > 0 ? `${r.rank}/${r.teams}` : '--'}
             </T>
           </Pressable>
@@ -204,8 +259,10 @@ function ClubTable() {
 }
 
 const styles = StyleSheet.create({
-  cellRow: { flexDirection: 'row', alignItems: 'center', height: ROW_H, gap: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, gap: 4 },
+  cellBox: { justifyContent: 'center' },
+  head: { fontWeight: '700' },
+  cell: { fontSize: 15 },
+  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, gap: COLUMN_GAP },
   divider: { borderTopWidth: StyleSheet.hairlineWidth },
   num: { textAlign: 'right', fontVariant: ['tabular-nums'] },
 });

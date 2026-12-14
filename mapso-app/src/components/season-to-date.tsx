@@ -5,6 +5,7 @@ import { Card, SectionTitle, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTeamNames } from '@/hooks/use-data';
 import { useTheme } from '@/hooks/use-theme';
+import { CELL_TEXT, MAX_TEXT_SCALE } from '@/components/table';
 import { Game, gameStatus } from '@/lib/api';
 import type { StatRow } from '@/lib/team-stats';
 import { monthDay } from '@/lib/time';
@@ -83,8 +84,8 @@ export function SeasonToDate({ game, games, awayRow, homeRow }: { game: Game; ga
           return (
             <View key={s.team} style={{ gap: 6 }}>
               <View style={styles.between}>
-                <T variant="label">{s.name}</T>
-                <T variant="caption">
+                <T variant="label" numberOfLines={1} style={{ flexShrink: 1 }}>{s.name}</T>
+                <T variant="caption" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={MAX_TEXT_SCALE}>
                   {s.rs.length ? `${record(s.rs)} · avg margin ${m === null ? '--' : signed(m)}` : 'No games yet'}
                 </T>
               </View>
@@ -158,11 +159,12 @@ function Side({ rs, margin, lead, max, right }: { rs: Result[]; margin: number |
         <Pressable key={r.game.id} onPress={() => openGame(r.game)} hitSlop={4}>
           <T
             variant="body"
+            {...CELL_TEXT}
             style={[
               { fontSize: 14, fontVariant: ['tabular-nums'], paddingHorizontal: 6, color: r.res === 'W' ? t.win : r.res === 'L' ? t.accent : t.textSecondary },
               lead && { fontWeight: '700', backgroundColor: t.winSoft, borderRadius: 6, overflow: 'hidden' },
             ]}>
-            {r.res} {r.us}-{r.them}{r.forfeit ? ' (F)' : ''}
+            {r.res} {r.us}-{r.them}{r.forfeit ? ' F' : ''}
           </T>
         </Pressable>
       ))}

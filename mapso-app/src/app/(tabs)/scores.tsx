@@ -8,14 +8,15 @@ import { Empty, Loading, Screen, T } from '@/components/ui';
 import { READABLE_WIDTH, Spacing } from '@/constants/theme';
 import { useDivisionGames } from '@/hooks/use-data';
 import { useTheme } from '@/hooks/use-theme';
+import { CELL_TEXT, useTableMetrics } from '@/components/table';
 import { isMapSo, divisionName } from '@/lib/divisions';
 import { dayKey, monthDay, weekday } from '@/lib/time';
 import { useFollow } from '@/state/follow';
 
-const DAY_W = 64;
 
 export default function ScoresScreen() {
   const t = useTheme();
+  const DAY_W = useTableMetrics().w(64); // one day in the strip; grows with text size
   const { selected } = useFollow();
   const games = useDivisionGames(selected);
   const teamMenu = useTeamMenu();
@@ -52,7 +53,7 @@ export default function ScoresScreen() {
     const x = Math.max(0, Spacing.lg + idx * DAY_W + DAY_W / 2 - stripW / 2);
     stripRef.current?.scrollTo({ x, animated: !firstScroll.current });
     firstScroll.current = false;
-  }, [idx, selected, days.length, width]);
+  }, [idx, selected, days.length, width, DAY_W]);
   const todayKey = dayKey(new Date());
 
   // Swipe the games left/right to go to the next/previous game day, like ESPN.
@@ -115,9 +116,9 @@ export default function ScoresScreen() {
                     setDir(days.indexOf(x) >= idx ? 1 : -1);
                     setDay(x.key);
                   }}
-                  style={[styles.day, on && { backgroundColor: t.border }]}>
-                  <T style={[styles.dayTop, { color }, on && styles.bold]}>{x.key === todayKey ? 'TODAY' : weekday(x.d).toUpperCase()}</T>
-                  <T style={[styles.dayBottom, { color }, on && styles.bold]}>{monthDay(x.d).toUpperCase()}</T>
+                  style={[styles.day, { width: DAY_W }, on && { backgroundColor: t.border }]}>
+                  <T {...CELL_TEXT} style={[styles.dayTop, { color }, on && styles.bold]}>{x.key === todayKey ? 'TODAY' : weekday(x.d).toUpperCase()}</T>
+                  <T {...CELL_TEXT} style={[styles.dayBottom, { color }, on && styles.bold]}>{monthDay(x.d).toUpperCase()}</T>
                 </Pressable>
               );
             })}
@@ -140,7 +141,7 @@ export default function ScoresScreen() {
 const styles = StyleSheet.create({
   games: { minHeight: 320 },
   strip: { marginHorizontal: -Spacing.lg, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth },
-  day: { width: DAY_W, paddingVertical: 6, borderRadius: 8, alignItems: 'center', borderCurve: 'continuous' },
+  day: { paddingVertical: 6, borderRadius: 8, alignItems: 'center', borderCurve: 'continuous' },
   dayTop: { fontSize: 11, letterSpacing: 0.3 },
   dayBottom: { fontSize: 12, letterSpacing: 0.3, marginTop: 1 },
   bold: { fontWeight: '700' },

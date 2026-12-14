@@ -8,6 +8,7 @@ import { Card, Empty, Loading, Pill, SectionTitle, T, TeamBadge } from '@/compon
 import { Readable, Spacing } from '@/constants/theme';
 import { openInMaps, useDivisionGames, useHistory, useStandings, useTeamNames, useVenues, venueLabel } from '@/hooks/use-data';
 import { useTheme } from '@/hooks/use-theme';
+import { CELL_TEXT, MAX_TEXT_SCALE, useTableMetrics } from '@/components/table';
 import { Game, gameStatus, PastGame, Standing } from '@/lib/api';
 import { divisionName, ordinal, parseDivisionCode } from '@/lib/divisions';
 import { lastSeasonMeetings, previousSeason } from '@/lib/history';
@@ -25,7 +26,7 @@ function Side({ league, town, name, display, score, showScore, won, label, stand
       style={({ pressed }) => [styles.side, pressed && { opacity: 0.6 }]}>
       <TeamBadge name={name} town={town} size={56} />
       <T variant="label" numberOfLines={2} style={{ textAlign: 'center' }}>{display}</T>
-      <T variant="caption">
+      <T variant="caption" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={MAX_TEXT_SCALE}>
         {label}
         {standing ? ` · ${standing.wins}-${standing.loss}${standing.tie ? `-${standing.tie}` : ''}` : ''}
         {standing && standing.gp > 0 && place ? ` · ${ordinal(place)}` : ''}
@@ -37,6 +38,7 @@ function Side({ league, town, name, display, score, showScore, won, label, stand
 
 export default function GameScreen() {
   const t = useTheme();
+  const m = useTableMetrics();
   const { league, id } = useLocalSearchParams<{ league: string; id: string }>();
   const games = useDivisionGames(league);
   const standings = useStandings(league);
@@ -113,9 +115,9 @@ export default function GameScreen() {
             const winner = g.homeScore > g.awayScore ? g.home : g.awayScore > g.homeScore ? g.away : 'Tie';
             return (
               <View key={g.id} style={[styles.h2h, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }]}>
-                <T variant="secondary" style={{ width: 64 }}>{monthDay(new Date(g.start))}</T>
+                <T variant="secondary" {...CELL_TEXT} style={{ width: m.w(64) }}>{monthDay(new Date(g.start))}</T>
                 <T variant="body" style={{ flex: 1 }} numberOfLines={1}>{winner === 'Tie' ? 'Tie' : `${winner} won`}</T>
-                <T variant="label" style={{ fontVariant: ['tabular-nums'] }}>{Math.max(g.homeScore, g.awayScore)}-{Math.min(g.homeScore, g.awayScore)}</T>
+                <T variant="label" {...CELL_TEXT} style={{ fontVariant: ['tabular-nums'] }}>{Math.max(g.homeScore, g.awayScore)}-{Math.min(g.homeScore, g.awayScore)}</T>
               </View>
             );
           })}
@@ -205,6 +207,7 @@ const nbsp = (s: string) => s.replace(/ /g, '\u00A0').replace(/-/g, '\u2011');
 /** Last season's meetings of these two teams, when last season's division is on file. */
 function LastSeason({ league, away, home, history }: { league: string; away: string; home: string; history: PastGame[] }) {
   const t = useTheme();
+  const m = useTableMetrics();
   const now = parseDivisionCode(league);
   const prev = previousSeason();
   // Only divisions whose previous grade was tracked (today: girls 5th grade in 2025-26).
@@ -233,9 +236,9 @@ function LastSeason({ league, away, home, history }: { league: string; away: str
           {games.map(g => {
             return (
               <View key={g.date + g.home} style={[styles.h2h, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border, marginTop: Spacing.sm }]}>
-                <T variant="secondary" style={{ width: 64 }}>{monthDay(new Date(+g.date.slice(0, 4), +g.date.slice(5, 7) - 1, +g.date.slice(8, 10)))}</T>
+                <T variant="secondary" {...CELL_TEXT} style={{ width: m.w(64) }}>{monthDay(new Date(+g.date.slice(0, 4), +g.date.slice(5, 7) - 1, +g.date.slice(8, 10)))}</T>
                 <T variant="body" numberOfLines={1} style={{ flex: 1 }}>{g.away} @ {g.home}</T>
-                <T variant="label" style={{ fontVariant: ['tabular-nums'] }}>
+                <T variant="label" {...CELL_TEXT} style={{ fontVariant: ['tabular-nums'] }}>
                   {g.awayScore}-{g.homeScore}{g.isForfeit ? ' (F)' : ''}
                 </T>
               </View>

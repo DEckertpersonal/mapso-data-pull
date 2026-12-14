@@ -39,3 +39,17 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## Layout standards (iPhone and iPad)
+
+Users run larger text sizes (Dynamic Type) and iPads. Every screen must hold up at 1.3x text on the 375pt-wide iPhone SE and on iPad in both orientations. The shared values live in `src/components/table.tsx`.
+
+- **Nothing short wraps.** Values, scores, records, ranks, percentages, dates and column headers get `numberOfLines={1}` and `maxFontSizeMultiplier={MAX_TEXT_SCALE}` (spread `CELL_TEXT`). A long name may truncate with an ellipsis, never break onto a second line.
+- **No fixed point widths for text.** A width that holds text must scale: `useTableMetrics().w(base)`. Better: let the content size itself.
+- **Tables are laid out column by column** (see `Column` in `src/app/(tabs)/standings.tsx`): each column is as wide as its widest cell, with the same `COLUMN_GAP` (20pt) between every pair of columns and `TABLE_INSET` (16pt) at the card edges. Wide tables freeze the label columns and scroll the rest sideways.
+- **Numbers:** right-aligned, `fontVariant: ['tabular-nums']`, so digits and decimal points line up down a column.
+- **Label | value | rank lists** (Season stats): split the free space evenly on both sides of the value column (flex spacers), so the value sits centered between label and rank.
+- **Section headers inside a card:** bold (`fontWeight: '800'`, 16pt), clearly heavier than row text.
+- **Row heights grow with text** (`useTableMetrics().rowHeight`); never a fixed height that clips scaled text.
+- **iPad:** content stays within `READABLE_WIDTH`; check landscape.
+- **Before calling a layout change done**, check it in the simulator on the iPhone SE with Settings > Accessibility > Larger Text at the largest non-accessibility size (`xcrun simctl ui <udid> content_size extra-extra-extra-large`), and on an iPad. Reset the size afterwards (`content_size large`).

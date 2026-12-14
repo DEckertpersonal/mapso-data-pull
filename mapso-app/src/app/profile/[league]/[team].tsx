@@ -7,6 +7,7 @@ import { Spacing } from '@/constants/theme';
 import { openInMaps, useDivisionGames, useHistory, useStandings, useTeamNames, useVenues, venueLabel } from '@/hooks/use-data';
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme';
+import { CELL_TEXT, useTableMetrics } from '@/components/table';
 import { Game, gameStatus } from '@/lib/api';
 import { divisionName, isMapSo, ordinal, parseDivisionCode } from '@/lib/divisions';
 import { lastSeasonMeetings, previousSeason } from '@/lib/history';
@@ -21,6 +22,7 @@ function openGame(g: Game) {
 /** Profile of any team in a Map-SO division: record, ranked stats, form, schedule, vs Map-SO, gyms. */
 export default function TeamProfileScreen() {
   const t = useTheme();
+  const m = useTableMetrics();
   const { league, team } = useLocalSearchParams<{ league: string; team: string }>();
   const games = useDivisionGames(league);
   const standings = useStandings(league);
@@ -115,9 +117,9 @@ export default function TeamProfileScreen() {
                 const them = home ? g.awayScore : g.homeScore;
                 return (
                   <View key={g.date + g.home} style={[styles.schedRow, (i > 0 || vsMapSo.length > 0) && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }]}>
-                    <View style={{ width: 64 }}>
-                      <T variant="caption">{previousSeason()}</T>
-                      <T variant="label">{monthDay(new Date(+g.date.slice(0, 4), +g.date.slice(5, 7) - 1, +g.date.slice(8, 10)))}</T>
+                    <View style={{ width: m.w(64) }}>
+                      <T variant="caption" {...CELL_TEXT}>{previousSeason()}</T>
+                      <T variant="label" {...CELL_TEXT}>{monthDay(new Date(+g.date.slice(0, 4), +g.date.slice(5, 7) - 1, +g.date.slice(8, 10)))}</T>
                     </View>
                     <T variant="body" style={{ flex: 1 }} numberOfLines={1}>{home ? 'vs' : '@'} Map-SO</T>
                     <ResultText us={us} them={them} />
@@ -212,11 +214,12 @@ function Margins({ results }: { results: TeamResult[] }) {
 function ResultText({ us, them }: { us: number; them: number }) {
   const t = useTheme();
   const r = us > them ? 'W' : us < them ? 'L' : 'T';
-  return <T variant="label" style={{ color: r === 'W' ? t.win : r === 'L' ? t.accent : t.textSecondary, fontVariant: ['tabular-nums'] }}>{r} {us}-{them}</T>;
+  return <T variant="label" {...CELL_TEXT} style={{ color: r === 'W' ? t.win : r === 'L' ? t.accent : t.textSecondary, fontVariant: ['tabular-nums'] }}>{r} {us}-{them}</T>;
 }
 
 function GameRow({ team, game, divider }: { team: string; game: Game; divider: boolean }) {
   const t = useTheme();
+  const m = useTableMetrics();
   const s = sideOf(game, team);
   const d = new Date(game.start);
   const status = gameStatus(game);
@@ -224,9 +227,9 @@ function GameRow({ team, game, divider }: { team: string; game: Game; divider: b
     <Pressable
       onPress={() => openGame(game)}
       style={({ pressed }) => [styles.schedRow, divider && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }, pressed && { opacity: 0.6 }]}>
-      <View style={{ width: 64 }}>
-        <T variant="caption">{weekday(d)}</T>
-        <T variant="label">{monthDay(d)}</T>
+      <View style={{ width: m.w(64) }}>
+        <T variant="caption" {...CELL_TEXT}>{weekday(d)}</T>
+        <T variant="label" {...CELL_TEXT}>{monthDay(d)}</T>
       </View>
       <T variant="body" numberOfLines={1} style={[{ flex: 1 }, isMapSo(s.opponent) && { fontWeight: '700' }]}>
         {s.home ? 'vs' : '@'} {s.opponent}

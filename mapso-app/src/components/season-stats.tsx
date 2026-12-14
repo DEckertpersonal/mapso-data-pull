@@ -8,14 +8,13 @@ import { useDivisionGames, useStandings } from '@/hooks/use-data';
 import { useTheme } from '@/hooks/use-theme';
 import { divisionName, ordinal } from '@/lib/divisions';
 import { RATINGS_NOTE } from '@/lib/stat-glossary';
+import { CELL_TEXT, MAX_TEXT_SCALE as MAX_SCALE, useTableMetrics } from '@/components/table';
 import { STAT_COLS, STAT_GROUPS, statRank, statRows } from '@/lib/team-stats';
-
-/** Rows grow with the phone's text size, up to this much, so each stays on one line. */
-const MAX_SCALE = 1.3;
 
 /** Every Standings stat (G through RPI) for one team, with its rank in the division. */
 export function SeasonStats({ league, team }: { league: string; team: string }) {
   const t = useTheme();
+  const m = useTableMetrics();
   const standings = useStandings(league);
   const games = useDivisionGames(league);
   const rows = useMemo(() => statRows(standings.data ?? [], games.data ?? []), [standings.data, games.data]);
@@ -38,11 +37,12 @@ export function SeasonStats({ league, team }: { league: string; team: string }) 
               const r = statRank(c, me, rows);
               return (
                 <View key={c.key} style={[styles.row, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }]}>
-                  <T variant="body" numberOfLines={1} maxFontSizeMultiplier={MAX_SCALE} accessibilityLabel={c.name} style={{ flex: 1 }}>
-                    {c.key}
-                  </T>
-                  <T variant="label" numberOfLines={1} maxFontSizeMultiplier={MAX_SCALE} style={styles.num}>{c.text(me)}</T>
-                  <T variant="secondary" numberOfLines={1} maxFontSizeMultiplier={MAX_SCALE} style={styles.rank}>{r ? ordinal(r.rank) : ''}</T>
+                  {/* Label | value | rank, with the free space split evenly on both sides of the value. */}
+                  <T variant="body" {...CELL_TEXT} accessibilityLabel={c.name} style={styles.key}>{c.key}</T>
+                  <View style={styles.flex} />
+                  <T variant="label" {...CELL_TEXT} style={[styles.num, { width: m.w(64) }]}>{c.text(me)}</T>
+                  <View style={styles.flex} />
+                  <T variant="secondary" {...CELL_TEXT} style={[styles.num, { width: m.w(44) }]}>{r ? ordinal(r.rank) : ''}</T>
                 </View>
               );
             })}
@@ -68,10 +68,11 @@ export function StatsHelpLink() {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: 9 },
+  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 9 },
+  key: { minWidth: 56 },
+  flex: { flex: 1 },
   groupRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: Spacing.md, marginBottom: 4 },
   group: { fontSize: 16, fontWeight: '800' },
   rankHead: { textAlign: 'right' },
-  num: { fontVariant: ['tabular-nums'], minWidth: 56, textAlign: 'right' },
-  rank: { width: 48, marginLeft: Spacing.xl, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  num: { fontVariant: ['tabular-nums'], textAlign: 'right' },
 });

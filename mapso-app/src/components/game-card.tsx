@@ -50,7 +50,7 @@ export function GameCard({ game, showDate = false, showDivision = false }: { gam
     <Card onPress={() => router.push({ pathname: '/game/[league]/[id]', params: { league: game.league, id: game.id } })}>
       <View style={styles.top}>
         {pill}
-        <T variant="caption">
+        <T variant="caption" numberOfLines={1} style={{ flexShrink: 1, textAlign: 'right' }}>
           {[showDivision ? divisionShort(game.league) : null, showDate ? friendlyDay(start) : null, clock(start)]
             .filter(Boolean)
             .join(' · ')}
@@ -66,7 +66,7 @@ export function GameCard({ game, showDate = false, showDivision = false }: { gam
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.sm },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.sm, marginBottom: Spacing.sm },
   teamLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: 4 },
   teamName: { flex: 1, flexDirection: 'row' },
   score: { fontSize: 20, minWidth: 32, textAlign: 'right', fontVariant: ['tabular-nums'] },

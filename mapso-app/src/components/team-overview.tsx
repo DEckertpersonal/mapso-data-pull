@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { SeasonStats } from '@/components/season-stats';
+import { CELL_TEXT, MAX_TEXT_SCALE, useTableMetrics } from '@/components/table';
 import { TeamName } from '@/components/team-name';
 import { Card, Loading, Pill, SectionTitle, T, TeamBadge } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -95,8 +96,10 @@ function Stat({ label, value }: { label: string; value: string }) {
   const t = useTheme();
   return (
     <View style={[styles.stat, { backgroundColor: t.card }]}>
-      <T variant="heading" style={{ fontVariant: ['tabular-nums'] }}>{value}</T>
-      <T variant="caption">{label}</T>
+      <T variant="heading" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={MAX_TEXT_SCALE} style={{ fontVariant: ['tabular-nums'] }}>
+        {value}
+      </T>
+      <T variant="caption" {...CELL_TEXT}>{label}</T>
     </View>
   );
 }
@@ -134,6 +137,7 @@ function LastResult({ game }: { game: Game }) {
 
 function ScheduleRow({ game, divider }: { game: Game; divider: boolean }) {
   const t = useTheme();
+  const m = useTableMetrics();
   const o = opponentOf(game);
   const d = new Date(game.start);
   const status = gameStatus(game);
@@ -152,9 +156,9 @@ function ScheduleRow({ game, divider }: { game: Game; divider: boolean }) {
     <Pressable
       onPress={() => openGame(game)}
       style={({ pressed }) => [styles.schedRow, divider && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }, pressed && { opacity: 0.6 }]}>
-      <View style={{ width: 48 }}>
-        <T variant="caption">{weekday(d)}</T>
-        <T variant="caption" style={{ fontVariant: ['tabular-nums'] }}>{numericMonthDay(d)}</T>
+      <View style={{ width: m.w(48) }}>
+        <T variant="caption" {...CELL_TEXT}>{weekday(d)}</T>
+        <T variant="caption" {...CELL_TEXT} style={{ fontVariant: ['tabular-nums'] }}>{numericMonthDay(d)}</T>
       </View>
       <View style={{ flex: 1, flexDirection: 'row' }}>
         <TeamName league={game.league} name={o.name} prefix={o.prefix} />
@@ -166,7 +170,7 @@ function ScheduleRow({ game, divider }: { game: Game; divider: boolean }) {
 
 const styles = StyleSheet.create({
   stats: { flexDirection: 'row', gap: Spacing.sm },
-  stat: { flex: 1, borderRadius: 14, paddingVertical: Spacing.md, alignItems: 'center', gap: 2 },
+  stat: { flex: 1, borderRadius: 14, paddingVertical: Spacing.md, paddingHorizontal: Spacing.xs, alignItems: 'center', gap: 2 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   rowStart: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   gym: { marginTop: Spacing.md, paddingTop: Spacing.md, borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.sm },
