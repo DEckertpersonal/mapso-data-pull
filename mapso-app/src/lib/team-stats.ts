@@ -5,10 +5,16 @@ import { teamRatings, type TeamRating } from './ratings';
 
 export type StatRow = Standing & { rating?: TeamRating };
 
+export const STAT_GROUPS = ['Record', 'Totals', 'Per game', 'Ratings'] as const;
+export type StatGroup = (typeof STAT_GROUPS)[number];
+
 export interface StatCol {
   key: string;
-  /** Long name, for lists. */
+  /** Long name, for the data dictionary. */
   name: string;
+  /** Name inside its group, for lists on a phone ("Points" under "Per game"). */
+  short: string;
+  group: StatGroup;
   width: number;
   value: (r: StatRow) => number | null;
   text: (r: StatRow) => string;
@@ -30,22 +36,22 @@ const signed = (v: number | null, d = 1) => {
 };
 
 export const STAT_COLS: StatCol[] = [
-  { key: 'G', name: 'Games', width: 28, value: r => r.gp, text: r => String(r.gp), neutral: true },
-  { key: 'W', name: 'Wins', width: 28, value: r => r.wins, text: r => String(r.wins) },
-  { key: 'L', name: 'Losses', width: 28, value: r => r.loss, text: r => String(r.loss), lowFirst: true },
-  { key: 'PTS', name: 'Standings points', width: 40, value: r => r.points, text: r => String(r.points), bold: true },
-  { key: '%PTS', name: '% of possible points', width: 50, value: r => (r.gp ? r.points / (3 * r.gp) : null), text: r => (r.gp ? `${Math.round((100 * r.points) / (3 * r.gp))}%` : DASH) },
-  { key: 'PF', name: 'Points for', width: 42, value: r => r.pf, text: r => String(r.pf) },
-  { key: 'PA', name: 'Points against', width: 42, value: r => r.pa, text: r => String(r.pa), lowFirst: true },
-  { key: 'DIF', name: 'Point differential', width: 46, value: r => r.pf - r.pa, text: r => signed(r.pf - r.pa, 0) },
-  { key: 'PF/G', name: 'Points per game', width: 48, value: r => per(r.pf, r), text: r => fixed(per(r.pf, r)) },
-  { key: 'PA/G', name: 'Allowed per game', width: 48, value: r => per(r.pa, r), text: r => fixed(per(r.pa, r)), lowFirst: true },
-  { key: 'DIF/G', name: 'Differential per game', width: 54, value: r => per(r.pf - r.pa, r), text: r => signed(per(r.pf - r.pa, r)) },
-  { key: 'SOS', name: 'Strength of schedule', width: 50, value: r => r.rating?.sos ?? null, text: r => signed(r.rating?.sos ?? null) },
-  { key: 'SRS', name: 'Simple Rating System', width: 52, value: r => r.rating?.srs ?? null, text: r => signed(r.rating?.srs ?? null) },
-  { key: 'SR20', name: 'SRS, blowouts capped', width: 52, value: r => r.rating?.sr20 ?? null, text: r => signed(r.rating?.sr20 ?? null) },
-  { key: 'xW%', name: 'Expected win %', width: 58, value: r => r.rating?.xw ?? null, text: r => (r.rating?.xw == null ? DASH : `${(100 * r.rating.xw).toFixed(1)}%`) },
-  { key: 'RPI', name: 'Rating Percentage Index', width: 50, value: r => r.rating?.rpi ?? null, text: r => (r.rating?.rpi == null ? DASH : r.rating.rpi.toFixed(3).replace(/^0/, '')) },
+  { key: 'G', name: 'Games', short: 'Games', group: 'Record', width: 28, value: r => r.gp, text: r => String(r.gp), neutral: true },
+  { key: 'W', name: 'Wins', short: 'Wins', group: 'Record', width: 28, value: r => r.wins, text: r => String(r.wins) },
+  { key: 'L', name: 'Losses', short: 'Losses', group: 'Record', width: 28, value: r => r.loss, text: r => String(r.loss), lowFirst: true },
+  { key: 'PTS', name: 'Standings points', short: 'Standings points', group: 'Record', width: 40, value: r => r.points, text: r => String(r.points), bold: true },
+  { key: '%PTS', name: '% of possible points', short: '% of possible points', group: 'Record', width: 50, value: r => (r.gp ? r.points / (3 * r.gp) : null), text: r => (r.gp ? `${Math.round((100 * r.points) / (3 * r.gp))}%` : DASH) },
+  { key: 'PF', name: 'Points for', short: 'Points for', group: 'Totals', width: 42, value: r => r.pf, text: r => String(r.pf) },
+  { key: 'PA', name: 'Points against', short: 'Points against', group: 'Totals', width: 42, value: r => r.pa, text: r => String(r.pa), lowFirst: true },
+  { key: 'DIF', name: 'Point differential', short: 'Differential', group: 'Totals', width: 46, value: r => r.pf - r.pa, text: r => signed(r.pf - r.pa, 0) },
+  { key: 'PF/G', name: 'Points per game', short: 'Points', group: 'Per game', width: 48, value: r => per(r.pf, r), text: r => fixed(per(r.pf, r)) },
+  { key: 'PA/G', name: 'Allowed per game', short: 'Allowed', group: 'Per game', width: 48, value: r => per(r.pa, r), text: r => fixed(per(r.pa, r)), lowFirst: true },
+  { key: 'DIF/G', name: 'Differential per game', short: 'Differential', group: 'Per game', width: 54, value: r => per(r.pf - r.pa, r), text: r => signed(per(r.pf - r.pa, r)) },
+  { key: 'SOS', name: 'Strength of schedule', short: 'Strength of schedule', group: 'Ratings', width: 50, value: r => r.rating?.sos ?? null, text: r => signed(r.rating?.sos ?? null) },
+  { key: 'SRS', name: 'Simple Rating System', short: 'SRS', group: 'Ratings', width: 52, value: r => r.rating?.srs ?? null, text: r => signed(r.rating?.srs ?? null) },
+  { key: 'SR20', name: 'SRS, blowouts capped', short: 'SRS, capped at 20', group: 'Ratings', width: 52, value: r => r.rating?.sr20 ?? null, text: r => signed(r.rating?.sr20 ?? null) },
+  { key: 'xW%', name: 'Expected win %', short: 'Expected win %', group: 'Ratings', width: 58, value: r => r.rating?.xw ?? null, text: r => (r.rating?.xw == null ? DASH : `${(100 * r.rating.xw).toFixed(1)}%`) },
+  { key: 'RPI', name: 'Rating Percentage Index', short: 'RPI', group: 'Ratings', width: 50, value: r => r.rating?.rpi ?? null, text: r => (r.rating?.rpi == null ? DASH : r.rating.rpi.toFixed(3).replace(/^0/, '')) },
 ];
 
 /** Standings rows (official order) with each team's ratings attached. */

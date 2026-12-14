@@ -132,23 +132,29 @@ function Matchup({ away, home, awayRow, homeRow, awayPlace, homePlace }: { away:
   const rec = (s?: StatRow) => (s ? `${s.wins}-${s.loss}${s.tie ? `-${s.tie}` : ''}` : '--');
   const played = (s?: StatRow) => (s?.gp ?? 0) > 0;
   const both = played(awayRow) && played(homeRow);
-  // label, away value, home value, leader (-1 away, 1 home, 0 neither)
-  const rows: [string, string, string, number][] = [
-    ['Record', rec(awayRow), rec(homeRow), 0],
-    ['Place', played(awayRow) ? ordinal(awayPlace) : '--', played(homeRow) ? ordinal(homePlace) : '--', both ? Math.sign(awayPlace - homePlace) : 0],
-    ...STAT_COLS.map((c): [string, string, string, number] => [
-      c.name,
+  // key, label, away value, home value, leader (-1 away, 1 home, 0 neither), group heading above the row
+  type Row = [string, string, string, string, number, string?];
+  const rows: Row[] = [
+    ['rec', 'Record', rec(awayRow), rec(homeRow), 0],
+    ['place', 'Place', played(awayRow) ? ordinal(awayPlace) : '--', played(homeRow) ? ordinal(homePlace) : '--', both ? Math.sign(awayPlace - homePlace) : 0],
+    ...STAT_COLS.map((c, i): Row => [
+      c.key,
+      c.short,
       awayRow ? c.text(awayRow) : '--',
       homeRow ? c.text(homeRow) : '--',
       statLeader(c, awayRow, homeRow),
+      // Record's stats follow Record and Place without a new heading.
+      c.group !== 'Record' && STAT_COLS[i - 1]?.group !== c.group ? c.group : undefined,
     ]),
-    ['Streak', awayRow?.streak || '--', homeRow?.streak || '--', 0],
+    ['streak', 'Streak', awayRow?.streak || '--', homeRow?.streak || '--', 0, 'Form'],
   ];
-  const leads = (side: number) => rows.filter(r => r[3] === side).length;
+  const leads = (side: number) => rows.filter(r => r[4] === side).length;
   const Value = ({ text, lead, right }: { text: string; lead: boolean; right?: boolean }) => (
     <View style={[styles.cmpSide, { alignItems: right ? 'flex-end' : 'flex-start' }]}>
       <T
         variant="body"
+        numberOfLines={1}
+        maxFontSizeMultiplier={1.3}
         style={[styles.cmpNum, lead && { fontWeight: '700', color: t.win, backgroundColor: t.winSoft, borderRadius: 6, overflow: 'hidden', paddingHorizontal: 6 }, !lead && { paddingHorizontal: 6 }]}>
         {text}
       </T>
@@ -167,11 +173,16 @@ function Matchup({ away, home, awayRow, homeRow, awayPlace, homePlace }: { away:
           {both ? <T variant="caption">Leads {leads(1)}</T> : null}
         </View>
       </View>
-      {rows.map(([label, a, h, better]) => (
-        <View key={label} style={[styles.cmpRow, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }]}>
-          <Value text={a} lead={better === -1} />
-          <T variant="caption" style={styles.cmpMid}>{label}</T>
-          <Value text={h} lead={better === 1} right />
+      {rows.map(([key, label, a, h, better, group]) => (
+        <View key={key}>
+          {group ? (
+            <T variant="caption" maxFontSizeMultiplier={1.3} style={[styles.cmpGroup, { color: t.textSecondary }]}>{group.toUpperCase()}</T>
+          ) : null}
+          <View style={[styles.cmpRow, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }]}>
+            <Value text={a} lead={better === -1} />
+            <T variant="caption" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.3} style={styles.cmpMid}>{label}</T>
+            <Value text={h} lead={better === 1} right />
+          </View>
         </View>
       ))}
       {!played(awayRow) && !played(homeRow) ? (
@@ -241,6 +252,7 @@ const styles = StyleSheet.create({
   cmpSide: { flex: 1 },
   cmpMid: { flex: 1.3, textAlign: 'center' },
   cmpNum: { fontVariant: ['tabular-nums'] },
+  cmpGroup: { fontSize: 12, fontWeight: '700', letterSpacing: 0.5, textAlign: 'center', marginTop: Spacing.md, marginBottom: 4 },
   body: { padding: Spacing.lg, gap: Spacing.md, paddingBottom: 48 },
   sides: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
   side: { flex: 1, alignItems: 'center', gap: 4 },
