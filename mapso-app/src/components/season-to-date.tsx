@@ -242,7 +242,8 @@ function buildInsights(A: SideInfo, H: SideInfo, shared: SharedRow[]): string[] 
 
   // 4. Form: last three results.
   const form = (s: SideInfo) => s.rs.slice(-3).map(r => r.res).join('-');
-  if (both) out.push(`Recent form, latest last: ${A.name} ${form(A)}, ${H.name} ${form(H)}.`);
+  const last = (s: SideInfo) => (s.rs.length > 3 ? ` (last 3)` : '');
+  if (both) out.push(`Recent form, latest last: ${A.name} ${form(A)}${last(A)}, ${H.name} ${form(H)}${last(H)}.`);
 
   // Non-breaking hyphens keep "Map-SO" and "W-W-L" on one line.
   return out.slice(0, 4).map(x => x.replace(/-/g, '\u2011'));
