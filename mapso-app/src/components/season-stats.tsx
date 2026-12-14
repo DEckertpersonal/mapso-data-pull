@@ -29,17 +29,17 @@ export function SeasonStats({ league, team }: { league: string; team: string }) 
         {STAT_GROUPS.map((g, gi) => (
           <View key={g}>
             <View style={styles.groupRow}>
-              <T variant="caption" maxFontSizeMultiplier={MAX_SCALE} style={[styles.group, { color: t.textSecondary }]}>{g.toUpperCase()}</T>
+              <T variant="label" maxFontSizeMultiplier={MAX_SCALE} style={styles.group}>{g}</T>
               {gi === 0 ? (
-                <T variant="caption" numberOfLines={1} maxFontSizeMultiplier={MAX_SCALE} style={[styles.group, { color: t.textSecondary }]}>RANK OF {teams}</T>
+                <T variant="caption" numberOfLines={1} maxFontSizeMultiplier={MAX_SCALE} style={styles.rankHead}>Rank of {teams}</T>
               ) : null}
             </View>
             {STAT_COLS.filter(c => c.group === g).map(c => {
               const r = statRank(c, me, rows);
               return (
                 <View key={c.key} style={[styles.row, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }]}>
-                  <T variant="body" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={MAX_SCALE} style={{ flex: 1 }}>
-                    {c.short}
+                  <T variant="body" numberOfLines={1} maxFontSizeMultiplier={MAX_SCALE} accessibilityLabel={c.name} style={{ flex: 1 }}>
+                    {c.key}
                   </T>
                   <T variant="label" numberOfLines={1} maxFontSizeMultiplier={MAX_SCALE} style={styles.num}>{c.text(me)}</T>
                   <T variant="secondary" numberOfLines={1} maxFontSizeMultiplier={MAX_SCALE} style={styles.rank}>{r ? ordinal(r.rank) : ''}</T>
@@ -69,8 +69,9 @@ export function StatsHelpLink() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: 9 },
-  groupRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: Spacing.sm, marginBottom: 4 },
-  group: { fontSize: 12, fontWeight: '700', letterSpacing: 0.5 },
+  groupRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: Spacing.md, marginBottom: 4 },
+  group: { fontSize: 16, fontWeight: '800' },
+  rankHead: { textAlign: 'right' },
   num: { fontVariant: ['tabular-nums'], minWidth: 56, textAlign: 'right' },
-  rank: { width: 44, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  rank: { width: 48, marginLeft: Spacing.xl, textAlign: 'right', fontVariant: ['tabular-nums'] },
 });
