@@ -44,7 +44,7 @@ export function PostGameReport({ game, season }: { game: Game; season?: string }
 
       <SectionTitle help={<HelpButton label="Where Team stats come from" title="Team stats" message={GAME_STATS_SOURCE} />}>Team stats</SectionTitle>
       <Card style={{ paddingVertical: Spacing.xs }}>
-        <TeamStatList rows={partial ? madeShotRows(rows) : rows} opponent={opponent} opponentFirst={weAreHome} />
+        <TeamStatList rows={partial ? madeShotRows(rows) : rows} opponent={opponent} opponentFirst={weAreHome} centered />
       </Card>
       <T variant="caption">
         {partial ? 'Only made shots are shown. Missed shots weren’t fully recorded in this game.' : 'Highlighted: the better number. “--” means not recorded.'}
