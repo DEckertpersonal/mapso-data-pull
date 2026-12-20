@@ -86,8 +86,10 @@ def league_games(season, league):
 
 
 def round_name(note):
-    """'JBL Playoffs - Round 2' -> 'Round 2'; any note about the final -> 'Final'."""
-    if 'final' in note.lower():
+    """'JBL Playoffs - Round 2' -> 'Round 2'; a semifinal -> 'Semifinal'; the final or championship -> 'Final'."""
+    if re.search(r'semi', note, re.I):
+        return 'Semifinal'
+    if re.search(r'\bfinals?\b|championship', note, re.I):
         return 'Final'
     m = re.search(r'round \d+', note, re.I)
     check(m, f'no playoff round in the note {note!r}')
@@ -109,6 +111,20 @@ def load_playoffs(path):
 
 def plain(s):
     return re.sub(r'[^a-z ]', '', s.lower())
+
+
+def league_team(opponent, schedule, tag):
+    """The league's spelling of an opponent, from its team names, so the app can match the game to the team."""
+    teams = {t for g in schedule for t in (g['Home Team'], g['Visiting Team'])} - {US}
+    found = sorted(t for t in teams if plain(t).startswith(plain(opponent)))
+    check(found, f'{tag}: {opponent!r} is not a team in this division. Add its league name to LEAGUE_NAMES.')
+    check(len(found) == 1, f'{tag}: {opponent!r} matches more than one team ({", ".join(found)}). Add it to LEAGUE_NAMES.')
+    return found[0]
+
+
+def unused_tags(playoffs, summary):
+    """Tagged playoff dates with no game in this dataset."""
+    return sorted(set(playoffs or {}) - {s[3] for s in summary})
 
 
 def find_game(info, schedule):
@@ -212,7 +228,7 @@ def build(data, schedules, names, playoffs=None):
             # JBL never posts playoff games. The owner's tag stands in for the league's final.
             check(final == playoff['score'], f"{tag}: final {final} but the tag says {playoff['score']}")
             game_id = int('9' + info['game_date'].replace('-', ''))
-            opponent = LEAGUE_NAMES.get(info['opponent'].lower(), info['opponent'])
+            opponent = league_team(LEAGUE_NAMES.get(info['opponent'].lower(), info['opponent']), schedules[season, league], tag)
             kind = ('playoff', playoff['round'], playoff['home_away'], True)
             status = f"playoff {playoff['round']}, confirmed"
         else:
@@ -328,12 +344,18 @@ def lit(v):
     return str(v) if isinstance(v, (int, float)) else "'" + v.replace("'", "''") + "'"
 
 
-def to_sql(rows):
+def to_sql(rows, playoffs=None):
+    """playoffs: every tagged playoff date. A playoff game no longer tagged, in a division this upload covers, is removed."""
     keys = ','.join('(' + ','.join(lit(v) for v in r[:3]) + ')' for r in rows['games'])
     # The first query fails, and nothing is uploaded, if the release rule is not installed.
     out = ['begin;', 'select 1 from scorebook.release_status limit 0;',
            'select game_type from scorebook.games limit 0;',
            f'delete from scorebook.games where (season, league, game_id) in ({keys});']
+    if playoffs is not None:
+        divisions = ','.join(sorted({f'({lit(r[0])},{lit(r[1])})' for r in rows['games']}))
+        dates = ','.join(lit(d) for d in sorted(playoffs))
+        out.append(f"delete from scorebook.games where game_type = 'playoff' and (season, league) in ({divisions})"
+                   + (f' and game_date not in ({dates});' if dates else ';'))
     for t, cols in COLUMNS.items():
         if rows[t]:
             values = ',\n'.join('(' + ','.join(lit(v) for v in r) + ')' for r in rows[t])
@@ -352,7 +374,7 @@ def main():
     playoffs = load_playoffs(Path(sys.argv[3]).expanduser()) if len(sys.argv) == 4 else None
     rows, summary, left_out = build(data, schedules, names, playoffs)
     check(summary, 'none of these games is on the league schedule')
-    sql = to_sql(rows)
+    sql = to_sql(rows, playoffs)
     found = names.leaks(sql)
     check(not found, f'{len(found)} pieces of player names are still in the upload')
     scorer = {r['scored_by'].strip().lower() for r in data['games_info'] if r['scored_by'].strip()}
@@ -370,6 +392,8 @@ def main():
     print('Season | Division | Game ID | Date | Opponent | Final | periods | box rows | chart points | plays | insights | league score')
     for s in summary:
         print(' | '.join(map(str, s)))
+    for d in unused_tags(playoffs, summary):
+        print('TAGGED AS A PLAYOFF GAME, but not in this dataset:', d)
     for g in left_out:
         print('LEFT OUT, not on the league schedule:', g)
     print('Players stored as:', ', '.join(names.label(n) for n in names.players))

@@ -34,6 +34,8 @@ The rule keeps applying. If JBL later changes a score so that it no longer match
 
 A playoff game's ID is `9` followed by its date (2026-02-18 is `920260218`), because JBL gives it none.
 
+The round comes from the tag's note: "Round 2", "Semifinal", or "Final" (a note about the final or championship). When the importer is given `game-tags.json`, the tags are the list of playoff games: a playoff game already uploaded whose date is no longer tagged, in a division the upload covers, is removed. A tagged date with no game in the dataset is reported, not an error.
+
 To see where every game stands, run this in the Supabase SQL editor:
 
 ```sql
@@ -63,6 +65,7 @@ Work on the owner's Mac. The export contains children's names, so it never goes 
 2. Read the summary. Each game says `posted`, `WAITING for the league` or `playoff <round>, confirmed`. A game JBL does not list, and not tagged as a playoff game, is reported as `LEFT OUT`. The importer stops if:
    - points, shots, rebounds or periods do not add up
    - the final differs from a score JBL has posted, or from the score in a playoff tag
+   - a playoff opponent is not exactly one team in that division's JBL schedule (the game is stored under JBL's spelling; add the pair to `LEAGUE_NAMES` if it stops here)
    - any part of a player's name is still in the upload
 3. With the owner's approval, run `upload.sql` from that folder in the Supabase SQL editor. Importing a game again replaces it.
 4. Run the status query above.

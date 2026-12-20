@@ -55,7 +55,28 @@ def league(status='Final', home=5, away=2, opponent='Testville Blue'):
 def run(data, schedules, playoffs=None):
     names = imp.Names(data['box_scores'])
     rows, summary, left_out = imp.build(data, schedules, names, playoffs)
-    return names, imp.to_sql(rows) if rows['games'] else '', summary, left_out
+    return names, imp.to_sql(rows, playoffs) if rows['games'] else '', summary, left_out
+
+
+LAST = ('2025-26', 'G5-Gold')
+
+
+def last_season(*teams):
+    """Last season's league games, for the team names only."""
+    return {LAST: [{'Game ID': 1, 'Date': '1/10/26', 'Home Team': US, 'Visiting Team': t, 'Home Score': 1,
+                    'Visiting Score': 0, 'Game_Status': 'Final'} for t in teams]}
+
+
+US = 'Map-SO'
+
+
+def playoff_dataset():
+    data = dataset()
+    data['games_info'][0].update(game_date='2026-02-18', grade='5')
+    return data
+
+
+ROUND_1 = {'2026-02-18': {'round': 'Round 1', 'home_away': 'home', 'score': (5, 2)}}
 
 
 class Importer(unittest.TestCase):
@@ -89,27 +110,53 @@ class Importer(unittest.TestCase):
         self.assertEqual((sql, summary, len(left_out)), ('', [], 1))
 
     def test_playoff_game(self):
-        data = dataset()
-        data['games_info'][0].update(game_date='2026-02-18', grade='5')
-        playoffs = {'2026-02-18': {'round': 'Round 1', 'home_away': 'home', 'score': (5, 2)}}
-        names, sql, summary, left_out = run(data, {('2025-26', 'G5-Gold'): []}, playoffs)
+        names, sql, summary, left_out = run(playoff_dataset(), last_season('Testville Blue', 'Other'), ROUND_1)
         self.assertEqual((len(summary), left_out), (1, []))
         self.assertEqual(summary[0][:3], ('2025-26', 'G5-Gold', 920260218))
+        self.assertEqual(summary[0][4], 'Testville Blue')  # the league's spelling
         for s in ("'playoff'", "'Round 1'", "'home'", 'true'):
             self.assertIn(s, sql)
         self.assertEqual(names.leaks(sql), [])
         self.assertIn('select game_type from scorebook.games limit 0;', sql)
 
     def test_playoff_score_must_match(self):
-        data = dataset()
-        data['games_info'][0].update(game_date='2026-02-18', grade='5')
-        playoffs = {'2026-02-18': {'round': 'Round 1', 'home_away': 'home', 'score': (6, 2)}}
+        playoffs = {'2026-02-18': {**ROUND_1['2026-02-18'], 'score': (6, 2)}}
         with self.assertRaisesRegex(SystemExit, 'tag says'):
-            run(data, {('2025-26', 'G5-Gold'): []}, playoffs)
+            run(playoff_dataset(), last_season('Testville Blue'), playoffs)
+
+    def test_playoff_opponent_must_be_a_league_team(self):
+        with self.assertRaisesRegex(SystemExit, 'not a team'):
+            run(playoff_dataset(), last_season('Other'), ROUND_1)
+
+    def test_playoff_opponent_must_be_one_team(self):
+        with self.assertRaisesRegex(SystemExit, 'more than one'):
+            run(playoff_dataset(), last_season('Testville Blue', 'Testville White'), ROUND_1)
 
     def test_round_from_note(self):
         self.assertEqual(imp.round_name('JBL Playoffs - Round 4 (Finals / Championship)'), 'Final')
+        self.assertEqual(imp.round_name('Championship game'), 'Final')
         self.assertEqual(imp.round_name('JBL Playoffs - Round 2'), 'Round 2')
+        self.assertEqual(imp.round_name('JBL Playoffs - Round 3 (semifinal)'), 'Semifinal')
+        self.assertEqual(imp.round_name('Semi-finals'), 'Semifinal')
+
+    def test_untagged_playoff_games_are_removed(self):
+        tags = {**ROUND_1, '2026-03-14': {'round': 'Final', 'home_away': 'away', 'score': (1, 2)}}
+        _, sql, _, _ = run(playoff_dataset(), last_season('Testville Blue'), tags)
+        self.assertIn("delete from scorebook.games where game_type = 'playoff' and (season, league) in "
+                      "(('2025-26','G5-Gold')) and game_date not in ('2026-02-18','2026-03-14');", sql)
+
+    def test_all_tags_removed(self):
+        rows, _, _ = imp.build(dataset(), league(), imp.Names(dataset()['box_scores']), {})
+        self.assertIn("delete from scorebook.games where game_type = 'playoff' and (season, league) in "
+                      "(('2026-27','G6-Gold'));", imp.to_sql(rows, {}))
+
+    def test_no_tags_leaves_playoff_games_alone(self):
+        _, sql, _, _ = run(dataset(), league())
+        self.assertNotIn("game_type = 'playoff'", sql)
+
+    def test_unused_tags(self):
+        _, _, summary, _ = run(playoff_dataset(), last_season('Testville Blue'), ROUND_1)
+        self.assertEqual(imp.unused_tags({**ROUND_1, '2026-03-14': {}}, summary), ['2026-03-14'])
 
     def test_league_game_type(self):
         _, sql, _, _ = run(dataset(), league())
