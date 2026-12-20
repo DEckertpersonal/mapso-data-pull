@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { SeasonStats } from '@/components/season-stats';
+import { SeasonTeamStats } from '@/components/season-team-stats';
 import { CELL_TEXT, MAX_TEXT_SCALE, useTableMetrics } from '@/components/table';
 import { TeamName } from '@/components/team-name';
 import { Card, Loading, Pill, SectionTitle, T, TeamBadge } from '@/components/ui';
@@ -80,6 +81,8 @@ export function TeamOverview({ league }: { league: string }) {
       {last ? <LastResult game={last} /> : null}
 
       <SeasonStats league={league} team="Map-SO" />
+
+      <SeasonTeamStats league={league} played={ours.filter(g => gameStatus(g, now) === 'final').length} />
 
       <SectionTitle>Schedule</SectionTitle>
       <Card style={{ paddingVertical: Spacing.xs }}>

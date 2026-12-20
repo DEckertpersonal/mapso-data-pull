@@ -1,3 +1,4 @@
+import type { FlowPoint, GameReport, TeamTotals } from './report';
 import { CURRENT_SEASON, supabase } from './supabase';
 import { parseGameDateTime } from './time';
 
@@ -257,4 +258,55 @@ export async function fetchHistory(): Promise<PastGame[]> {
       isForfeit: /^yes$/i.test(str(r['Is Forfeit'])),
     }))
     .sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/** Every game report in a division this season. Team totals only. */
+export async function fetchReports(league: string): Promise<GameReport[]> {
+  const read = (view: string) => supabase.from(view).select('*').eq('league', league).eq('season', CURRENT_SEASON);
+  const [games, periods, totals] = await Promise.all([
+    read('v2_report_games'),
+    read('v2_report_periods').order('period_number'),
+    read('v2_report_team_totals'),
+  ]);
+  const error = games.error ?? periods.error ?? totals.error;
+  if (error) throw new Error(error.message);
+  const maybe = (v: unknown) => (v == null ? null : num(v));
+  const side = (gameId: unknown, which: string): TeamTotals | null => {
+    const r: Record<string, unknown> | undefined = totals.data?.find(x => x.game_id === gameId && x.side === which);
+    if (!r) return null;
+    return {
+      pts: num(r.pts), fgm: num(r.fgm), fga: num(r.fga), threePm: num(r.three_pm), threePa: num(r.three_pa),
+      ftm: num(r.ftm), fta: num(r.fta), oreb: num(r.oreb), dreb: num(r.dreb), reb: num(r.reb),
+      tov: num(r.tov), pf: num(r.pf), ast: maybe(r.ast), stl: maybe(r.stl), blk: maybe(r.blk),
+    };
+  };
+  return (games.data ?? []).flatMap((g: Record<string, unknown>): GameReport[] => {
+    const us = side(g.game_id, 'mapso');
+    const them = side(g.game_id, 'opponent');
+    if (!us || !them) return [];
+    return [{
+      gameId: str(g.game_id),
+      periodType: g.period_type === 'half' ? 'half' : 'quarter',
+      periods: (periods.data ?? []).filter(p => p.game_id === g.game_id).map(p => ({ us: num(p.mapso_points), them: num(p.opponent_points) })),
+      us,
+      them,
+      leadChanges: num(g.lead_changes),
+      ties: num(g.ties),
+      ourLargestLead: num(g.largest_mapso_lead),
+      theirLargestLead: num(g.largest_opponent_lead),
+    }];
+  });
+}
+
+/** The running score of one game, in order. */
+export async function fetchScoreFlow(league: string, gameId: string): Promise<FlowPoint[]> {
+  const { data, error } = await supabase
+    .from('v2_report_score_flow')
+    .select('progress,mapso_score,opponent_score')
+    .eq('league', league)
+    .eq('season', CURRENT_SEASON)
+    .eq('game_id', gameId)
+    .order('flow_sequence');
+  if (error) throw new Error(error.message);
+  return (data ?? []).map(r => ({ x: num(r.progress), us: num(r.mapso_score), them: num(r.opponent_score) }));
 }

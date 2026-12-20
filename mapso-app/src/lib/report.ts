@@ -1,0 +1,156 @@
+// Post Game Report: types and the numbers behind it. Team stats only, nothing about players.
+
+/** The one division with scorebook data. */
+export const REPORT_LEAGUE = 'G6-Gold';
+
+export interface TeamTotals {
+  pts: number;
+  fgm: number;
+  fga: number;
+  threePm: number;
+  threePa: number;
+  ftm: number;
+  fta: number;
+  oreb: number;
+  dreb: number;
+  reb: number;
+  tov: number;
+  pf: number;
+  /** Not recorded for opponents. */
+  ast: number | null;
+  stl: number | null;
+  blk: number | null;
+}
+
+export interface GameReport {
+  gameId: string;
+  periodType: 'half' | 'quarter';
+  /** Points in each period, in order. */
+  periods: { us: number; them: number }[];
+  us: TeamTotals;
+  them: TeamTotals;
+  leadChanges: number;
+  ties: number;
+  ourLargestLead: number;
+  theirLargestLead: number;
+}
+
+/** The running score after one moment of the game. `x` counts periods: 1.5 is midway through the second. */
+export interface FlowPoint {
+  x: number;
+  us: number;
+  them: number;
+}
+
+/** "Q1", "H2" or, past the usual count, "OT". */
+export function periodLabel(type: GameReport['periodType'], index: number): string {
+  const regular = type === 'half' ? 2 : 4;
+  if (index < regular) return `${type === 'half' ? 'H' : 'Q'}${index + 1}`;
+  return index === regular ? 'OT' : `${index - regular + 1}OT`;
+}
+
+const pct = (made: number, tried: number) => (tried > 0 ? (100 * made) / tried : null);
+
+/** One row of a two-team stat table. */
+export interface ReportRow {
+  key: string;
+  label: string;
+  group: string;
+  us: string;
+  them: string;
+  /** Which side has the better number: 1 us, -1 them, 0 neither. */
+  better: number;
+}
+
+/**
+ * Team stats side by side. Pass several games for season numbers: counts become per-game
+ * averages, and percentages come from all makes and attempts together.
+ */
+export function reportRows(games: Pick<GameReport, 'us' | 'them'>[]): ReportRow[] {
+  const n = games.length;
+  if (n === 0) return [];
+  const sum = (side: 'us' | 'them', k: keyof TeamTotals) => games.reduce((a, g) => a + (g[side][k] ?? 0), 0);
+  const avg = (v: number) => (n === 1 ? String(v) : (v / n).toFixed(1));
+
+  const count = (key: keyof TeamTotals, label: string, group: string, good: 1 | -1): ReportRow => {
+    const [a, b] = [sum('us', key), sum('them', key)];
+    return { key, label, group, us: avg(a), them: avg(b), better: Math.sign(a - b) * good || 0 };
+  };
+  const shots = (label: string, short: string, made: keyof TeamTotals, tried: keyof TeamTotals): ReportRow[] => {
+    const [am, at, bm, bt] = [sum('us', made), sum('us', tried), sum('them', made), sum('them', tried)];
+    const [a, b] = [pct(am, at), pct(bm, bt)];
+    const text = (p: number | null) => (p == null ? '--' : `${p.toFixed(1)}%`);
+    return [
+      { key: made, label, group: 'Shooting', us: `${avg(am)}-${avg(at)}`, them: `${avg(bm)}-${avg(bt)}`, better: 0 },
+      { key: `${made}%`, label: short, group: 'Shooting', us: text(a), them: text(b), better: a == null || b == null ? 0 : Math.sign(a - b) },
+    ];
+  };
+
+  return [
+    ...(n > 1 ? [count('pts', 'Points', 'Scoring', 1)] : []),
+    ...shots('Field goals', 'Field goal %', 'fgm', 'fga'),
+    ...shots('Three-pointers', 'Three-point %', 'threePm', 'threePa'),
+    ...shots('Free throws', 'Free throw %', 'ftm', 'fta'),
+    count('reb', 'Rebounds', 'Rebounds', 1),
+    count('oreb', 'Offensive', 'Rebounds', 1),
+    count('dreb', 'Defensive', 'Rebounds', 1),
+    count('tov', 'Turnovers', 'Turnovers and fouls', -1),
+    count('pf', 'Fouls', 'Turnovers and fouls', -1),
+  ];
+}
+
+/** Stats recorded for Map-SO only. */
+export function ourOnlyRows(games: Pick<GameReport, 'us'>[]): { key: string; label: string; value: string }[] {
+  const keys = [['ast', 'Assists'], ['stl', 'Steals'], ['blk', 'Blocks']] as const;
+  return keys.flatMap(([key, label]) => {
+    const kept = games.map(g => g.us[key]).filter((v): v is number => v != null);
+    if (kept.length === 0) return [];
+    const total = kept.reduce((a, b) => a + b, 0);
+    return [{ key, label, value: games.length === 1 ? String(total) : (total / kept.length).toFixed(1) }];
+  });
+}
+
+/** Two or three plain sentences, built from the numbers by fixed rules. */
+export function recap(r: GameReport, opponent: string): string {
+  const [us, them] = [r.us.pts, r.them.pts];
+  const out: string[] = [];
+
+  if (us > them) {
+    out.push(`Map-SO beat ${opponent} ${us}-${them}${r.theirLargestLead === 0 ? ' and never trailed' : r.theirLargestLead >= 5 ? ` after trailing by as many as ${r.theirLargestLead}` : ''}.`);
+  } else if (us < them) {
+    out.push(`${opponent} beat Map-SO ${them}-${us}${r.ourLargestLead >= 5 ? `, after Map-SO led by as many as ${r.ourLargestLead}` : ''}.`);
+  } else {
+    out.push(`Map-SO and ${opponent} tied ${us}-${them}.`);
+  }
+
+  const firstHalf = r.periods.slice(0, r.periodType === 'half' ? 1 : 2);
+  const [hu, ht] = [firstHalf.reduce((a, p) => a + p.us, 0), firstHalf.reduce((a, p) => a + p.them, 0)];
+  if (hu === ht) {
+    out.push(`It was ${hu}-${ht} at halftime.`);
+  } else {
+    const weLed = hu > ht;
+    const lead = Math.max(hu, ht) - Math.min(hu, ht);
+    // The winner's largest lead, when it grew past the halftime one.
+    const most = weLed && us > them ? r.ourLargestLead : !weLed && them > us ? r.theirLargestLead : 0;
+    out.push(`${weLed ? 'Map-SO' : opponent} led ${Math.max(hu, ht)}-${Math.min(hu, ht)} at halftime${most > lead ? ` and by as many as ${most} overall` : ''}.`);
+  }
+
+  // The wider gap of turnovers and rebounds, if either is worth a mention.
+  const tov = r.them.tov - r.us.tov;
+  const reb = r.us.reb - r.them.reb;
+  if (Math.max(Math.abs(tov), Math.abs(reb)) >= 3) {
+    if (Math.abs(tov) >= Math.abs(reb)) {
+      out.push(tov > 0 ? `${opponent} had ${r.them.tov} turnovers to Map-SO’s ${r.us.tov}.` : `Map-SO had ${r.us.tov} turnovers to ${opponent}’s ${r.them.tov}.`);
+    } else {
+      out.push(`${reb > 0 ? 'Map-SO' : opponent} had more rebounds, ${Math.max(r.us.reb, r.them.reb)}-${Math.min(r.us.reb, r.them.reb)}.`);
+    }
+  }
+  return out.join(' ');
+}
+
+/** The point of the game at `x`: the last score at or before it. */
+export function flowIndexAt(flow: FlowPoint[], x: number): number {
+  let i = 0;
+  while (i + 1 < flow.length && flow[i + 1].x <= x) i++;
+  return i;
+}

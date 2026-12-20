@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
 import { Linking } from 'react-native';
 
-import { fetchClubGames, fetchClubTeams, fetchDivisionGames, fetchHistory, fetchRecords, fetchStandings, fetchTeamNames, fetchVenues, TeamNames, Venue } from '@/lib/api';
+import { fetchClubGames, fetchClubTeams, fetchDivisionGames, fetchHistory, fetchRecords, fetchReports, fetchScoreFlow, fetchStandings, fetchTeamNames, fetchVenues, TeamNames, Venue } from '@/lib/api';
 import { isMapSo } from '@/lib/divisions';
+import { REPORT_LEAGUE } from '@/lib/report';
 import { useCachedQuery } from './use-cached-query';
 
 export const useClubTeams = () => useCachedQuery('club-teams', fetchClubTeams);
@@ -18,6 +19,14 @@ export const useStandings = (league: string | null) =>
 /** Standings from an earlier season (they no longer change). */
 export const usePastStandings = (league: string | null, season: string) =>
   useCachedQuery(league ? `standings:${season}:${league}` : null, () => fetchStandings(league!, season));
+
+/** Post Game Reports for a division; null data where there are none. */
+export const useReports = (league: string) =>
+  useCachedQuery(league === REPORT_LEAGUE ? `reports:${league}` : null, () => fetchReports(league));
+
+/** One game's running score, for the Game flow chart. */
+export const useScoreFlow = (league: string, gameId: string) =>
+  useCachedQuery(`flow:${league}:${gameId}`, () => fetchScoreFlow(league, gameId));
 
 /** Every completed game from earlier seasons. */
 export const useHistory = () => useCachedQuery('history', fetchHistory);

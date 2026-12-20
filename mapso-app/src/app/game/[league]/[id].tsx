@@ -3,7 +3,9 @@ import { useHeaderHeight } from 'expo-router/react-navigation';
 import { type ComponentRef, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { CompareTable } from '@/components/compare-table';
 import { PENDING_NOTE } from '@/components/game-card';
+import { PostGameReport } from '@/components/post-game-report';
 import { StatsHelpLink } from '@/components/season-stats';
 import { SeasonToDate } from '@/components/season-to-date';
 import { TeamBar } from '@/components/team-bar';
@@ -107,6 +109,8 @@ export default function GameScreen() {
           </Card>
         </View>
 
+        {final ? <PostGameReport game={game} /> : null}
+
         <SectionTitle>Gym</SectionTitle>
         <Card onPress={() => openInMaps(game.location, venues)}>
           <T variant="label">{venueLabel(game.location, venues)}</T>
@@ -166,7 +170,6 @@ export default function GameScreen() {
 
 /** Side-by-side season numbers for an upcoming game; the leader in each row is highlighted. */
 function Matchup({ away, home, awayRow, homeRow, awayPlace, homePlace }: { away: string; home: string; awayRow?: StatRow; homeRow?: StatRow; awayPlace: number; homePlace: number }) {
-  const t = useTheme();
   const rec = (s?: StatRow) => (s ? `${s.wins}-${s.loss}${s.tie ? `-${s.tie}` : ''}` : '--');
   const played = (s?: StatRow) => (s?.gp ?? 0) > 0;
   const both = played(awayRow) && played(homeRow);
@@ -187,42 +190,15 @@ function Matchup({ away, home, awayRow, homeRow, awayPlace, homePlace }: { away:
     ['streak', 'Streak', awayRow?.streak || '--', homeRow?.streak || '--', 0, 'Form'],
   ];
   const leads = (side: number) => rows.filter(r => r[4] === side).length;
-  const Value = ({ text, lead, right }: { text: string; lead: boolean; right?: boolean }) => (
-    <View style={[styles.cmpSide, { alignItems: right ? 'flex-end' : 'flex-start' }]}>
-      <T
-        variant="body"
-        numberOfLines={1}
-        maxFontSizeMultiplier={1.3}
-        style={[styles.cmpNum, lead && { fontWeight: '700', color: t.win, backgroundColor: t.winSoft, borderRadius: 6, overflow: 'hidden', paddingHorizontal: 6 }, !lead && { paddingHorizontal: 6 }]}>
-        {text}
-      </T>
-    </View>
-  );
   return (
     <Card style={{ paddingVertical: Spacing.sm }}>
-      <View style={styles.cmpRow}>
-        <View style={styles.cmpSide}>
-          <T variant="label" numberOfLines={1}>{away}</T>
-          {both ? <T variant="caption">Leads {leads(-1)}</T> : null}
-        </View>
-        <View style={styles.cmpMid} />
-        <View style={[styles.cmpSide, { alignItems: 'flex-end' }]}>
-          <T variant="label" numberOfLines={1}>{home}</T>
-          {both ? <T variant="caption">Leads {leads(1)}</T> : null}
-        </View>
-      </View>
-      {rows.map(([key, label, a, h, better, group]) => (
-        <View key={key}>
-          {group ? (
-            <T variant="caption" maxFontSizeMultiplier={1.3} style={[styles.cmpGroup, { color: t.textSecondary }]}>{group.toUpperCase()}</T>
-          ) : null}
-          <View style={[styles.cmpRow, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }]}>
-            <Value text={a} lead={better === -1} />
-            <T variant="caption" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.3} style={styles.cmpMid}>{label}</T>
-            <Value text={h} lead={better === 1} right />
-          </View>
-        </View>
-      ))}
+      <CompareTable
+        left={away}
+        right={home}
+        leftNote={both ? `Leads ${leads(-1)}` : undefined}
+        rightNote={both ? `Leads ${leads(1)}` : undefined}
+        rows={rows.map(([key, label, a, h, better, group]) => ({ key, label, left: a, right: h, better, group }))}
+      />
       {!played(awayRow) && !played(homeRow) ? (
         <T variant="caption" style={{ textAlign: 'center', marginTop: Spacing.xs }}>Numbers fill in after each team’s first game.</T>
       ) : (
@@ -234,8 +210,6 @@ function Matchup({ away, home, awayRow, homeRow, awayPlace, homePlace }: { away:
     </Card>
   );
 }
-
-
 
 /** Keeps "Map-SO 48" on one line when the text wraps. */
 const nbsp = (s: string) => s.replace(/ /g, '\u00A0').replace(/-/g, '\u2011');
@@ -287,11 +261,6 @@ function LastSeason({ league, away, home, history }: { league: string; away: str
 }
 
 const styles = StyleSheet.create({
-  cmpRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10 },
-  cmpSide: { flex: 1 },
-  cmpMid: { flex: 1.3, textAlign: 'center' },
-  cmpNum: { fontVariant: ['tabular-nums'] },
-  cmpGroup: { fontSize: 12, fontWeight: '700', letterSpacing: 0.5, textAlign: 'center', marginTop: Spacing.md, marginBottom: 4 },
   body: { padding: Spacing.lg, gap: Spacing.md, paddingBottom: 48 },
   sides: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
   side: { flex: 1, alignItems: 'center', gap: 4 },
