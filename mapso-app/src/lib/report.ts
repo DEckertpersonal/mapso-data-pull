@@ -85,7 +85,8 @@ export function reportRows(games: Pick<GameReport, 'us' | 'them'>[]): ReportRow[
     const [a, b] = [pct(am, at), pct(bm, bt)];
     const text = (p: number | null) => (p == null ? DASH : `${p.toFixed(1)}%`);
     return [
-      { key: made, label, name: `${name}s made and attempted`, group: 'Scoring', us: `${avg(am)}-${avg(at)}`, them: `${avg(bm)}-${avg(bt)}`, better: 0 },
+      { key: made, label: `${label}M`, name: `${name}s made`, group: 'Scoring', us: avg(am), them: avg(bm), better: 0 },
+      { key: tried, label: `${label}A`, name: `${name}s attempted`, group: 'Scoring', us: avg(at), them: avg(bt), better: 0 },
       { key: `${made}%`, label: `${label}%`, name: `${name} percentage`, group: 'Scoring', us: text(a), them: text(b), better: a == null || b == null ? 0 : Math.sign(a - b) },
     ];
   };
