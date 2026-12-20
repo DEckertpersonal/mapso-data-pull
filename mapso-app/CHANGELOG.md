@@ -1,0 +1,30 @@
+# Changelog
+
+Newest first. "Live" means on the App Store.
+
+## 1.2.0 (build 8): TestFlight, December 20, 2026
+
+- Girls 6th Gold: finished games show score by period, a game flow chart, a recap and team stats.
+- Girls 6th Gold: season Team stats next to opponents.
+- Game pages keep both team names in view while scrolling.
+
+Over-the-air updates since:
+
+- Team stats follow the layout of Season stats.
+- Shots made and attempted have their own rows.
+
+Ready, not released yet:
+
+- A "?" beside Season stats and Team stats names the data source (over the air).
+- GameChanger games appear only after JBL posts the same final score (database, `supabase/17_release_gate.sql`).
+
+## 1.1.0 (build 7): live since December 14, 2026
+
+- Team records, ratings, Season stats and game preview analysis.
+- Standings rank-change alerts and faster final-score alerts.
+- iPad support.
+- Layouts hold up at large text sizes.
+
+## 1.0.0 (build 4): December 2026
+
+- First version: schedules, scores, standings, alerts, rules assistant and last season's results.

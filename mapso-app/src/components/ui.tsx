@@ -146,10 +146,13 @@ export function Card({ children, style, onPress }: { children: ReactNode; style?
   );
 }
 
-export function SectionTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
+export function SectionTitle({ children, help, right }: { children: ReactNode; help?: ReactNode; right?: ReactNode }) {
   return (
     <View style={styles.sectionTitle}>
-      <T variant="heading">{children}</T>
+      <View style={styles.titleWithHelp}>
+        <T variant="heading">{children}</T>
+        {help}
+      </View>
       {right}
     </View>
   );
@@ -257,6 +260,7 @@ const styles = StyleSheet.create({
   menuRow: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
   banner: { borderRadius: 10, padding: Spacing.sm },
   card: { borderRadius: Radius, padding: Spacing.lg, borderCurve: 'continuous' },
+  titleWithHelp: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, flexShrink: 1 },
   sectionTitle: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: Spacing.md },
   pill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, alignSelf: 'flex-start' },
   button: { paddingVertical: 12, paddingHorizontal: 20, borderRadius: 12, alignItems: 'center' },

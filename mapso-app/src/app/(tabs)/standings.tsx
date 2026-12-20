@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { type ReactNode, useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { HelpButton } from '@/components/help-button';
 import { PickTeamPrompt, useTeamMenu } from '@/components/team-switcher';
 import { CELL_TEXT, COLUMN_GAP, TABLE_INSET, useTableMetrics } from '@/components/table';
 import { Card, Empty, Loading, Screen, Segmented, T } from '@/components/ui';
@@ -19,20 +19,10 @@ type Row = StatRow;
 type Col = StatCol;
 const COLS = STAT_COLS;
 
-
-function showHelp() {
-  Alert.alert(
-    'Standings stats',
-    'Tap a column heading to sort by it; tap again to flip the order, or tap # to go back to the official order. Swipe the table sideways to see every column.\n\n' + RATINGS_NOTE,
-    [
-      { text: 'Close', style: 'cancel' },
-      { text: 'Data dictionary', onPress: () => router.push('/stats') },
-    ],
-  );
-}
+const HELP =
+  'Tap a column heading to sort by it; tap again to flip the order, or tap # to go back to the official order. Swipe the table sideways to see every column.\n\n' + RATINGS_NOTE;
 
 export default function StandingsScreen() {
-  const t = useTheme();
   const [view, setView] = useState<'division' | 'mapso'>('division');
   const { selected } = useFollow();
   const teamMenu = useTeamMenu();
@@ -49,11 +39,7 @@ export default function StandingsScreen() {
       offline={active.offline}
       refreshing={active.refreshing}
       onRefresh={active.refresh}
-      titleAccessory={
-        <Pressable accessibilityRole="button" accessibilityLabel="What the columns mean" onPress={showHelp} hitSlop={10} style={({ pressed }) => pressed && { opacity: 0.6 }}>
-          <SymbolView name="questionmark.circle" size={22} tintColor={t.textSecondary} fallback={<T variant="heading" style={{ color: t.textSecondary }}>?</T>} />
-        </Pressable>
-      }>
+      titleAccessory={<HelpButton label="What the columns mean" title="Standings stats" message={HELP} />}>
       <Segmented
         value={view}
         onChange={setView}

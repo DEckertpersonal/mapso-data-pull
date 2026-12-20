@@ -1,6 +1,6 @@
 # MAPSO Hoops 1.2: frozen team header and Post Game Report
 
-Status: approved 2026-12-19. The frozen header is released. The database, report and season stats are built, not yet released.
+Status: approved 2026-12-19, released to TestFlight in 1.2.0 on 2026-12-20. This records the original decisions. Since then, "Team comparison" became "Team stats" in the Season stats layout, and games wait for JBL before they appear. [DATA.md](../DATA.md) describes how it works now.
 
 ## Why
 

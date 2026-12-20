@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Turn a scorebook dataset (zip of CSVs) into an upload file for the private
-"scorebook" tables. See supabase/16_scorebook.sql.
+"""Turn a GameChanger dataset (zip of CSVs) into an upload file for the private
+"scorebook" tables. See DATA.md and supabase/16_scorebook.sql, 17_release_gate.sql.
 
     python3 -I scripts/import_scorebook.py <dataset.zip> <private output folder>
 
@@ -9,6 +9,9 @@ number and initials, and writes two files to the output folder:
   upload.sql        safe to run in Supabase; replaces the same games if present
   player-names.csv  which number and initials belong to whom. Keep it private.
 The output folder must be outside this repository, which is public.
+
+Games the league has not posted yet are included: the database keeps them hidden
+until it has. A game the league does not list at all is left out and reported.
 """
 import csv
 import io
@@ -23,9 +26,16 @@ from pathlib import Path
 
 APP = Path(__file__).resolve().parent.parent
 REPO = APP.parent
-LEAGUE, SEASON, US = 'G6-Gold', '2026-27', 'Map-SO'
+US = 'Map-SO'
+# GameChanger's opponent name (lower case) -> the league's, where the start of the name differs.
+LEAGUE_NAMES = {
+    'newark north star academy': 'Newark - N Star Acad',
+    'scotch plains': 'SPF-PAL',
+}
 STATS = ['pts', 'fgm', 'fga', 'three_pm', 'three_pa', 'ftm', 'fta', 'oreb', 'dreb', 'reb',
          'ast', 'stl', 'blk', 'tov', 'pf']
+EXTRA = ['mapso_points_off_turnovers', 'opponent_points_off_turnovers', 'mapso_second_chance_points',
+         'opponent_second_chance_points']
 TABLES = ['games_info', 'recap_summaries', 'full_game_insights', 'play_by_play', 'box_scores',
           'period_scores', 'mapso_score_flow']
 
@@ -54,12 +64,19 @@ def load(path):
     return out
 
 
-def league_games():
-    """This season's schedule, read with the app's public key."""
+def season_league(info):
+    """2026-12-20, grade 6 -> ('2026-27', 'G6-Gold'). Exports before grades were added are 6th grade."""
+    y, m = map(int, info['game_date'].split('-')[:2])
+    start = y if m >= 7 else y - 1
+    return f'{start}-{(start + 1) % 100:02d}', f"G{info.get('grade') or 6}-Gold"
+
+
+def league_games(season, league):
+    """One division's schedule, read with the app's public key."""
     src = (APP / 'src/lib/supabase.ts').read_text()
     url = re.search(r'https://[a-z]+\.supabase\.co', src)[0]
     key = re.search(r'sb_publishable_[\w-]+|eyJ[\w.-]+', src)[0]
-    q = urllib.parse.urlencode({'select': '*', 'League': f'eq.{LEAGUE}', 'Season': f'eq.{SEASON}'})
+    q = urllib.parse.urlencode({'select': '*', 'League': f'eq.{league}', 'Season': f'eq.{season}'})
     req = urllib.request.Request(f'{url}/rest/v1/v2_schedule?{q}',
                                  headers={'apikey': key, 'Authorization': f'Bearer {key}'})
     with urllib.request.urlopen(req, timeout=30) as r:
@@ -73,18 +90,19 @@ def plain(s):
 def find_game(info, schedule):
     y, m, d = info['game_date'].split('-')
     date = f'{int(m)}/{int(d)}/{y[2:]}'
+    opponent = LEAGUE_NAMES.get(info['opponent'].lower(), info['opponent'])
     found = []
     for g in schedule:
         teams = [g['Home Team'], g['Visiting Team']]
         if g['Date'] == date and US in teams:
             them = teams[1 - teams.index(US)]
-            if plain(them).startswith(plain(info['opponent'])):
+            if plain(them).startswith(plain(opponent)):
                 ours, theirs = g['Home Score'], g['Visiting Score']
                 if teams.index(US) == 1:
                     ours, theirs = theirs, ours
-                found.append((g['Game ID'], them, ours, theirs))
-    check(len(found) == 1, f"{info['game_date']} {info['opponent']}: {len(found)} matching league games")
-    return found[0]
+                found.append((g['Game ID'], them, ours, theirs, g['Game_Status'] == 'Final'))
+    check(len(found) < 2, f"{info['game_date']} {info['opponent']}: {len(found)} matching league games")
+    return found[0] if found else None
 
 
 class Names:
@@ -154,18 +172,24 @@ def leads(flow):
     return ours, theirs, changes, ties
 
 
-def build(data, schedule, names):
+def build(data, schedules, names):
+    """schedules: (season, league) -> that division's games."""
     rows = defaultdict(list)
-    summary = []
+    summary, left_out = [], []
     for info in data['games_info']:
         gid = info['game_id']
         of = lambda t: [r for r in data[t] if r['game_id'] == gid]  # noqa: E731
         side = lambda t: None if not t else 'mapso' if t == info['team'] else 'opponent'  # noqa: E731
         tag = f"{info['game_date']} {info['opponent']}"
-        game_id, opponent, ours, theirs = find_game(info, schedule)
+        season, league = season_league(info)
+        match = find_game(info, schedules[season, league])
+        if not match:
+            left_out.append(f"{tag} {info['mapso_score']}-{info['opponent_score']}")
+            continue
+        game_id, opponent, ours, theirs, posted = match
         final = (num(info['mapso_score']), num(info['opponent_score']))
-        check(final == (ours, theirs), f'{tag}: final {final} but the league has {(ours, theirs)}')
-        key = (SEASON, LEAGUE, game_id)
+        check(not posted or final == (ours, theirs), f'{tag}: final {final} but the league has {(ours, theirs)}')
+        key = (season, league, game_id)
 
         periods = of('period_scores')
         check(len(periods) == num(info['period_count']), f'{tag}: wrong number of periods')
@@ -175,6 +199,16 @@ def build(data, schedule, names):
             rows['periods'].append(key + tuple(num(p[c]) for c in (
                 'period_number', 'mapso_period_points', 'opponent_period_points', 'mapso_fouls', 'opponent_fouls',
                 'mapso_30s_timeouts', 'opponent_30s_timeouts', 'mapso_full_timeouts', 'opponent_full_timeouts')))
+
+        # Scorekeeper corrections change the score but not the shots. Rebounds logged without
+        # "offensive" or "defensive" count in the total only.
+        flow = sorted(of('mapso_score_flow'), key=lambda r: num(r['flow_sequence']))
+        plays = of('play_by_play')
+        adjusted = {s: sum(num(r['points_added']) for r in flow
+                           if r['event_type'] == 'score_adjustment' and side(r['scoring_team']) == s)
+                    for s in ('mapso', 'opponent')}
+        plain_rebounds = {s: sum(r['event_type'] == 'rebound' and side(r['team']) == s for r in plays)
+                          for s in ('mapso', 'opponent')}
 
         box = of('box_scores')
         for s, want in (('mapso', final[0]), ('opponent', final[1])):
@@ -186,14 +220,14 @@ def build(data, schedule, names):
                 if t[c] is not None:
                     got = sum(num(r[c]) or 0 for r in mine if r['row_type'] != 'team_total')
                     check(got == t[c], f'{tag}: {s} {c} rows add to {got}, total says {t[c]}')
-            check(2 * t['fgm'] + t['three_pm'] + t['ftm'] == t['pts'], f'{tag}: {s} shots do not make the points')
-            check(t['oreb'] + t['dreb'] == t['reb'], f'{tag}: {s} rebounds do not add up')
+            check(2 * t['fgm'] + t['three_pm'] + t['ftm'] + adjusted[s] == t['pts'],
+                  f'{tag}: {s} shots do not make the points')
+            check(t['oreb'] + t['dreb'] + plain_rebounds[s] == t['reb'], f'{tag}: {s} rebounds do not add up')
         for i, r in enumerate(box, 1):
             j, ini = names.who(r['player'] if r['row_type'] == 'player' else '')
             rows['box_scores'].append(key + (i, side(r['team']), r['row_type'], j, ini)
                                       + tuple(num(r[c]) for c in STATS) + (num(r['plus_minus']),))
 
-        flow = sorted(of('mapso_score_flow'), key=lambda r: num(r['flow_sequence']))
         for s, want in (('mapso', final[0]), ('opponent', final[1])):
             got = sum(num(r['points_added']) for r in flow if side(r['scoring_team']) == s)
             check(got == want, f'{tag}: {s} scoring plays add to {got}, not {want}')
@@ -208,7 +242,6 @@ def build(data, schedule, names):
                 float(r['period_progress_x']), num(r['play_sequence']), side(r['scoring_team']), j, ini,
                 num(r['points_added']), num(r['mapso_score']), num(r['opponent_score'])))
 
-        plays = of('play_by_play')
         check(sum(num(r['points_added']) for r in plays) == sum(final), f'{tag}: play-by-play points do not add up')
         for r in plays:
             j, ini = names.who(r['player'])
@@ -218,7 +251,8 @@ def build(data, schedule, names):
                 num(r['mapso_score']), num(r['opponent_score'])))
 
         for i, r in enumerate(of('full_game_insights'), 1):
-            rows['insights'].append(key + (i, side(r['team']), r['scope'] or None, r['category'], names.clean(r['insight'])))
+            rows['insights'].append(key + (i, side(r['team']), r['scope'] or None, r['category'], names.clean(r['insight']),
+                                           r.get('insight_source') or None))
 
         recap = (of('recap_summaries') or [defaultdict(str)])[0]
         rows['games'].append(key + (
@@ -227,15 +261,18 @@ def build(data, schedule, names):
             num(info['largest_mapso_lead']), num(info['largest_opponent_lead']), info['venue'] or None,
             f"{info['game_date']} {info['scheduled_start_local']}" if info['scheduled_start_local'] else None,
             names.clean(recap['source_headline']), names.clean(recap['recap_summary']),
-            names.clean(recap['full_recap_text']), names.clean(recap['source_attribution'])))
-        summary.append((game_id, info['game_date'], opponent, f'{final[0]}-{final[1]}',
-                        len(periods), len(box), len(flow), len(plays), len(of('full_game_insights'))))
-    return rows, summary
+            names.clean(recap['full_recap_text']), names.clean(recap['source_attribution']),
+            sum(adjusted.values()), *(num(info.get(c)) for c in EXTRA), names.clean(info.get('coverage_note') or '')))
+        summary.append((season, league, game_id, info['game_date'], opponent, f'{final[0]}-{final[1]}',
+                        len(periods), len(box), len(flow), len(plays), len(of('full_game_insights')),
+                        'posted' if posted else 'WAITING for the league'))
+    return rows, summary, left_out
 
 
 COLUMNS = {
     'games': 'game_date,opponent,mapso_score,opponent_score,period_type,period_count,scoring_plays,lead_changes,ties,'
-             'largest_mapso_lead,largest_opponent_lead,venue,scheduled_start,recap_headline,recap_summary,recap_text,recap_source',
+             'largest_mapso_lead,largest_opponent_lead,venue,scheduled_start,recap_headline,recap_summary,recap_text,recap_source,'
+             'score_adjustments,' + ','.join(EXTRA) + ',coverage_note',
     'periods': 'period_number,mapso_points,opponent_points,mapso_fouls,opponent_fouls,mapso_timeouts_30,'
                'opponent_timeouts_30,mapso_timeouts_full,opponent_timeouts_full',
     'box_scores': 'row_number,side,row_type,jersey,initials,' + ','.join(STATS) + ',plus_minus',
@@ -243,7 +280,7 @@ COLUMNS = {
                   'scorer_jersey,scorer_initials,points_added,mapso_score,opponent_score',
     'plays': 'play_sequence,period_number,phase,event_type,side,jersey,initials,foul_count,description,'
              'points_added,mapso_score,opponent_score',
-    'insights': 'row_number,side,scope,category,insight',
+    'insights': 'row_number,side,scope,category,insight,insight_source',
 }
 
 
@@ -255,7 +292,9 @@ def lit(v):
 
 def to_sql(rows):
     keys = ','.join('(' + ','.join(lit(v) for v in r[:3]) + ')' for r in rows['games'])
-    out = ['begin;', f'delete from scorebook.games where (season, league, game_id) in ({keys});']
+    # The first query fails, and nothing is uploaded, if the release rule is not installed.
+    out = ['begin;', 'select 1 from scorebook.release_status limit 0;',
+           f'delete from scorebook.games where (season, league, game_id) in ({keys});']
     for t, cols in COLUMNS.items():
         if rows[t]:
             values = ',\n'.join('(' + ','.join(lit(v) for v in r) + ')' for r in rows[t])
@@ -270,7 +309,9 @@ def main():
     check(REPO != out and REPO not in out.parents, 'the output folder must be outside the repository')
     data = load(Path(sys.argv[1]).expanduser())
     names = Names(data['box_scores'])
-    rows, summary = build(data, league_games(), names)
+    schedules = {k: league_games(*k) for k in {season_league(g) for g in data['games_info']}}
+    rows, summary, left_out = build(data, schedules, names)
+    check(summary, 'none of these games is on the league schedule')
     sql = to_sql(rows)
     found = names.leaks(sql)
     check(not found, f'{len(found)} pieces of player names are still in the upload')
@@ -286,11 +327,14 @@ def main():
         for n, (j, i) in sorted(names.players.items(), key=lambda x: (x[1][0] is None, x[1][0] or 0)):
             w.writerow(['' if j is None else j, i, n])
 
-    print('Game ID | Date | Opponent | Final | periods | box rows | chart points | plays | insights')
+    print('Season | Division | Game ID | Date | Opponent | Final | periods | box rows | chart points | plays | insights | league score')
     for s in summary:
         print(' | '.join(map(str, s)))
+    for g in left_out:
+        print('LEFT OUT, not on the league schedule:', g)
     print('Players stored as:', ', '.join(names.label(n) for n in names.players))
     print(f'All checks passed. No player names in upload.sql ({len(sql):,} characters). Nothing uploaded.')
 
 
-main()
+if __name__ == '__main__':
+    main()

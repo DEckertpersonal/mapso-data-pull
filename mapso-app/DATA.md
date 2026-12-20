@@ -1,0 +1,92 @@
+# Data guide
+
+The app shows data from two sources. **JBL Hoops always comes first.**
+
+| | JBL Hoops | GameChanger |
+|---|---|---|
+| What | Schedule, scores, standings | Box scores and play-by-play |
+| Teams | Every Map-SO division | Girls 6th Gold only |
+| Shown as | Scores, Standings, Season stats, ratings | Team stats, Score by period, Game flow, Recap |
+| Arrives | Automatically | The owner supplies an export, which is imported by hand |
+| Authority | Official. Its final score is the score. | Adds detail to a game JBL has already posted |
+
+In the app, the "?" beside Season stats and Team stats names the source (`src/lib/data-sources.ts`).
+
+## The release rule
+
+A GameChanger game is visible only once JBL has posted that game as final **with the same score**. The database enforces this (`supabase/17_release_gate.sql`), so a game can be uploaded early and will appear by itself.
+
+| Status | Meaning | What families see |
+|---|---|---|
+| `waiting` | JBL has not posted the final | Nothing new |
+| `released` | Both scores agree | Everything |
+| `mismatch` | Both have a final and they differ | JBL's score only, until someone resolves it |
+| `no game` | JBL does not list the game | Nothing |
+
+The rule keeps applying. If JBL later changes a score so that it no longer matches, the GameChanger detail is hidden again.
+
+To see where every game stands, run this in the Supabase SQL editor:
+
+```sql
+select * from scorebook.release_status order by game_date;
+```
+
+For a `mismatch`, check the GameChanger recording first. If the export is wrong, correct it and import again. If JBL is wrong, the league has to fix it. Do not edit JBL tables by hand: the next sync would overwrite the change.
+
+## JBL Hoops
+
+`jbl-sync` (a Supabase function, started every 5 minutes by `pg_cron`) reads the league website. All times are New York time:
+
+- **Quick check:** every 5 minutes from 7 AM to midnight (every 15 from 5 to 7 AM), for divisions with a recent game and no final. When a score appears, that division's standings are updated in the same run.
+- **Full refresh:** after 5 AM, 1 PM and 7 PM. A refresh that looks incomplete is not saved, and the last good data stays.
+
+Every run is logged in `jbl_sync_runs` and `jbl_sync_log`. The header of `supabase/functions/jbl-sync/index.ts` has the full rules. `push-alerts` sends final-score alerts from JBL data only.
+
+## Adding GameChanger games
+
+Work on the owner's Mac. The export contains children's names, so it never goes anywhere else.
+
+1. Run the importer. It uploads nothing:
+   ```bash
+   python3 -I scripts/import_scorebook.py <export.zip> "$HOME/MAPSO Scorebook Private"
+   ```
+2. Read the summary. Each game says `posted` or `WAITING for the league`. A game JBL does not list is reported as `LEFT OUT`. The importer stops if:
+   - points, shots, rebounds or periods do not add up
+   - the final differs from a score JBL has posted
+   - any part of a player's name is still in the upload
+3. With the owner's approval, run `upload.sql` from that folder in the Supabase SQL editor. Importing a game again replaces it.
+4. Run the status query above.
+
+No app update is needed for new games.
+
+**If a JBL game is reported as `LEFT OUT`,** the two sources probably spell the opponent differently. Add the pair to `LEAGUE_NAMES` in the importer.
+
+Two quirks in the source are allowed, because they are real:
+
+- **Scorekeeper corrections** change the score without a shot. They are stored in `score_adjustments`.
+- **Rebounds logged without a type** count in total rebounds but in neither offensive nor defensive.
+
+## Last season
+
+GameChanger games from 2025-26 (Girls 5th Gold) can be stored, but **the app does not show them**. It only asks for the current season. Before showing them, note:
+
+- The set is incomplete, so season averages would mislead.
+- Chester/Mendham (1/16/26) was logged as a single period, so it has no halftime score, and the Recap would state one wrongly.
+- Scotch Plains (1/18/26) has every Map-SO rebound logged as defensive.
+
+## Privacy rules
+
+These were set by the owner. Do not relax them.
+
+- **No analytics or data collection, ever.**
+- **The app shows team stats only:** no player names, numbers or initials.
+- **Player names never leave the owner's Mac.** The importer replaces them with jersey number and initials. Exports and the name list never go to GitHub, Supabase or a design document.
+- Stats by player are stored in the private `scorebook` schema, which the app's key cannot read. The app reads four views, `v2_report_*`, that list team-level columns by name.
+
+## Changing the database
+
+Both the app and the website read this database, and there is no test copy.
+
+1. Write the change as the next numbered file in `supabase/`, with how to undo it.
+2. Try it on a local database first.
+3. Show the owner the SQL. Run it only after they approve.

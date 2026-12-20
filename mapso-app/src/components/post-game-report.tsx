@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { GameFlow } from '@/components/game-flow';
+import { HelpButton } from '@/components/help-button';
 import { StatsHelpText } from '@/components/season-stats';
 import { CELL_TEXT, COLUMN_GAP, useTableMetrics } from '@/components/table';
 import { TeamStatList } from '@/components/team-stat-list';
@@ -9,6 +10,7 @@ import { Spacing } from '@/constants/theme';
 import { useReports, useTeamNames } from '@/hooks/use-data';
 import { useTheme } from '@/hooks/use-theme';
 import { Game } from '@/lib/api';
+import { GAME_STATS_SOURCE } from '@/lib/data-sources';
 import { isMapSo } from '@/lib/divisions';
 import { GameReport, periodLabel, recap, reportRows } from '@/lib/report';
 
@@ -33,7 +35,7 @@ export function PostGameReport({ game }: { game: Game }) {
         <T variant="body" style={{ lineHeight: 23 }}>{recap(report, opponent)}</T>
       </Card>
 
-      <SectionTitle>Team stats</SectionTitle>
+      <SectionTitle help={<HelpButton label="Where Team stats come from" title="Team stats" message={GAME_STATS_SOURCE} />}>Team stats</SectionTitle>
       <Card style={{ paddingVertical: Spacing.xs }}>
         <TeamStatList rows={reportRows([report])} opponent={opponent} opponentFirst={weAreHome} />
       </Card>

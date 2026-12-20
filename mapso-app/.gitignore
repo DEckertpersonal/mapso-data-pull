@@ -45,3 +45,6 @@ example
 # local-only
 supabase/.temp/
 icon-preview.png
+
+# python
+__pycache__/

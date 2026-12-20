@@ -1,8 +1,10 @@
+import { HelpButton } from '@/components/help-button';
 import { StatsHelpText } from '@/components/season-stats';
 import { TeamStatList } from '@/components/team-stat-list';
 import { Card, SectionTitle, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useReports } from '@/hooks/use-data';
+import { TEAM_STATS_SOURCE } from '@/lib/data-sources';
 import { reportRows } from '@/lib/report';
 
 /** Season box score numbers for Map-SO next to its opponents. Shows nothing without report data. */
@@ -11,7 +13,7 @@ export function SeasonTeamStats({ league, played }: { league: string; played: nu
   if (games.length === 0) return null;
   return (
     <>
-      <SectionTitle>Team stats</SectionTitle>
+      <SectionTitle help={<HelpButton label="Where Team stats come from" title="Team stats" message={TEAM_STATS_SOURCE} />}>Team stats</SectionTitle>
       <Card style={{ paddingVertical: Spacing.xs }}>
         <TeamStatList rows={reportRows(games)} opponent="Opponents" />
       </Card>

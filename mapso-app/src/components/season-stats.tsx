@@ -2,10 +2,12 @@ import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { HelpButton } from '@/components/help-button';
 import { Card, SectionTitle, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useDivisionGames, useStandings } from '@/hooks/use-data';
 import { useTheme } from '@/hooks/use-theme';
+import { JBL_SOURCE } from '@/lib/data-sources';
 import { divisionName, ordinal } from '@/lib/divisions';
 import { RATINGS_NOTE } from '@/lib/stat-glossary';
 import { CELL_TEXT, MAX_TEXT_SCALE as MAX_SCALE, useTableMetrics } from '@/components/table';
@@ -23,7 +25,7 @@ export function SeasonStats({ league, team }: { league: string; team: string }) 
   const teams = rows.filter(r => r.gp > 0).length;
   return (
     <>
-      <SectionTitle>Season stats</SectionTitle>
+      <SectionTitle help={<HelpButton label="Where Season stats come from" title="Season stats" message={JBL_SOURCE} />}>Season stats</SectionTitle>
       <Card style={{ paddingTop: Spacing.xs, paddingBottom: Spacing.xs }}>
         {STAT_GROUPS.map((g, gi) => (
           <View key={g}>

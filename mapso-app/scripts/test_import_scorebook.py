@@ -1,0 +1,97 @@
+"""Checks import_scorebook.py on a made-up game. Run: python3 -I scripts/test_import_scorebook.py"""
+import importlib.util
+import unittest
+from pathlib import Path
+
+spec = importlib.util.spec_from_file_location('imp', Path(__file__).with_name('import_scorebook.py'))
+imp = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(imp)
+
+KEY = ('2026-27', 'G6-Gold')
+
+
+def dataset(adjust=0):
+    """Map-SO 5, Testville 2 (plus an optional scorekeeper correction). Player names are invented."""
+    gid, them = 'g1', 2 + adjust
+    info = dict.fromkeys(['venue', 'scheduled_start_local', 'scored_by', 'coverage_note', *imp.EXTRA], '')
+    info.update(game_id=gid, game_date='2026-12-20', team='MAPSO', opponent='Testville', mapso_score='5',
+                opponent_score=str(them), period_type='half', period_count='1', scoring_plays='3', lead_changes='0',
+                ties_after_opening='0', largest_mapso_lead=str(5 - them), largest_opponent_lead='0', grade='6')
+    period = dict.fromkeys(['mapso_fouls', 'opponent_fouls', 'mapso_30s_timeouts', 'opponent_30s_timeouts',
+                            'mapso_full_timeouts', 'opponent_full_timeouts'], '0')
+    period.update(game_id=gid, period_number='1', mapso_period_points='5', opponent_period_points=str(them))
+
+    def box(team, kind, player='', jersey='', **stats):
+        return {'game_id': gid, 'team': team, 'row_type': kind, 'player': player, 'jersey': jersey, 'plus_minus': '',
+                **dict.fromkeys(imp.STATS, '0'), **{k: str(v) for k, v in stats.items()}}
+    ours = dict(pts=5, fgm=2, fga=4, three_pm=1, three_pa=1, dreb=1, reb=2)
+    theirs = dict(pts=them, fgm=1, fga=3)
+    flow, plays, a, b = [], [], 0, 0
+    steps = [('MAPSO', 3, 'made_shot'), ('Testville', 2, 'made_shot'), ('MAPSO', 2, 'made_shot')]
+    if adjust:
+        steps.append(('Testville', adjust, 'score_adjustment'))
+    for i, (team, pts, kind) in enumerate(steps, 1):
+        a, b = (a + pts, b) if team == 'MAPSO' else (a, b + pts)
+        who = 'Zelda Quimby' if team == 'MAPSO' else ''
+        score = {'game_id': gid, 'play_sequence': str(i), 'period_number': '1', 'event_type': kind,
+                 'points_added': str(pts), 'mapso_score': str(a), 'opponent_score': str(b)}
+        flow.append({**score, 'flow_sequence': str(i), 'point_type': 'score_adjustment' if pts < 0 else 'score',
+                     'period_progress_x': str(i / 10), 'scoring_team': team, 'scorer': who})
+        plays.append({**score, 'phase': '', 'team': team, 'player': who, 'pf_count': '',
+                      'description': 'Zelda Q. makes a layup' if who else 'Shot made'})
+    plays.append({**plays[-1], 'play_sequence': '9', 'event_type': 'rebound', 'team': 'MAPSO', 'points_added': '0',
+                  'description': 'Rebound by Quimby'})
+    return {'games_info': [info], 'period_scores': [period], 'mapso_score_flow': flow, 'play_by_play': plays,
+            'recap_summaries': [], 'full_game_insights': [],
+            'box_scores': [box('MAPSO', 'player', 'Zelda Quimby', '7', **ours), box('MAPSO', 'team_total', **ours),
+                           box('Testville', 'unassigned', **theirs), box('Testville', 'team_total', **theirs)]}
+
+
+def league(status='Final', home=5, away=2, opponent='Testville Blue'):
+    return {KEY: [{'Game ID': 1, 'Date': '12/20/26', 'Home Team': 'Map-SO', 'Visiting Team': opponent,
+                   'Home Score': home, 'Visiting Score': away, 'Game_Status': status}]}
+
+
+def run(data, schedules):
+    names = imp.Names(data['box_scores'])
+    rows, summary, left_out = imp.build(data, schedules, names)
+    return names, imp.to_sql(rows) if rows['games'] else '', summary, left_out
+
+
+class Importer(unittest.TestCase):
+    def test_no_names_in_the_upload(self):
+        names, sql, summary, _ = run(dataset(), league())
+        self.assertNotRegex(sql, '(?i)zelda|quimby')
+        self.assertEqual(names.leaks(sql), [])
+        self.assertIn('#7 ZQ makes a layup', sql)
+        self.assertEqual(summary[0][-1], 'posted')
+
+    def test_waits_for_the_league(self):
+        _, sql, summary, _ = run(dataset(), league('To Be Played', 0, 0))
+        self.assertTrue(summary[0][-1].startswith('WAITING'))
+        self.assertIn('scorebook.release_status', sql)
+
+    def test_stops_when_the_league_score_differs(self):
+        with self.assertRaisesRegex(SystemExit, 'but the league has'):
+            run(dataset(), league(home=6))
+
+    def test_stops_when_the_numbers_do_not_add_up(self):
+        data = dataset()
+        data['box_scores'][1]['ftm'] = '1'
+        with self.assertRaises(SystemExit):
+            run(data, league())
+
+    def test_scorekeeper_correction(self):
+        self.assertEqual(len(run(dataset(adjust=-1), league(away=1))[2]), 1)
+
+    def test_game_the_league_does_not_list(self):
+        _, sql, summary, left_out = run(dataset(), {KEY: []})
+        self.assertEqual((sql, summary, len(left_out)), ('', [], 1))
+
+    def test_season_and_division(self):
+        self.assertEqual(imp.season_league({'game_date': '2026-02-13', 'grade': '5'}), ('2025-26', 'G5-Gold'))
+        self.assertEqual(imp.season_league({'game_date': '2027-01-10'}), KEY)
+
+
+if __name__ == '__main__':
+    unittest.main()

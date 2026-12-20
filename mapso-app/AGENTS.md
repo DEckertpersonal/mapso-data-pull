@@ -1,5 +1,22 @@
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
+## Read first
+
+- [README.md](README.md): how the app fits together
+- [DATA.md](DATA.md): the two data sources, the release rule and the privacy rules
+- [RELEASING.md](RELEASING.md): how changes reach phones
+
+## Project rules
+
+Set by the owner. They override convenience.
+
+- **This repository is public.** Never commit player names, GameChanger exports, keys or passwords.
+- **Never show or upload player names.** The app shows team stats only: no names, numbers or initials. Do not print names in replies, commits or logs either.
+- **No analytics or data collection.** Do not suggest it.
+- **JBL first.** GameChanger data is never shown before JBL posts the same final score.
+- **Ask before** changing the production database (show the SQL), committing, pushing, sending an over-the-air update, building, or submitting to the App Store.
+- **Keep the documents true.** A change to behavior, data or releases updates the matching document in the same commit. Larger features get a design document in `design/`.
+
 ## Expo has changed — do not trust your training data
 
 Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
