@@ -40,7 +40,7 @@ export default function NotificationsScreen() {
             : undefined,
         }}
       />
-      <ScrollView style={{ backgroundColor: t.background }} contentContainerStyle={[styles.body, Readable]}>
+      <ScrollView style={{ backgroundColor: t.background }} contentContainerStyle={[styles.body, Readable]} contentInsetAdjustmentBehavior="automatic">
         {isOnboarding ? (
           <>
             <T variant="title" style={{ fontSize: 28 }}>Get game alerts?</T>

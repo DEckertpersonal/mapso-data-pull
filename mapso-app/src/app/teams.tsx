@@ -41,7 +41,7 @@ export default function TeamsScreen() {
           ),
         }}
       />
-      <ScrollView style={{ backgroundColor: t.background }} contentContainerStyle={[styles.body, Readable]}>
+      <ScrollView style={{ backgroundColor: t.background }} contentContainerStyle={[styles.body, Readable]} contentInsetAdjustmentBehavior="automatic">
         <T variant="title" style={{ fontSize: 28 }}>Which team is yours?</T>
         <T variant="secondary">
           Pick one or more Map-SO teams. Home, Scores and Standings follow your pick. You can change this any time in More.
