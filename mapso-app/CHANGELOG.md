@@ -17,6 +17,7 @@ Over-the-air updates since:
 - Game pages: Team stats put the stat name in the middle, with each team's numbers under its name.
 - 2025-26 Results: last season's playoff run (3-1, runner-up) at the top, with a report for each game, then the regular season. Rematch previews and team pages include playoff meetings.
 - Team stats averages count JBL regular-season games only, leaving out playoff and tournament games.
+- Game previews: Last season and This season are one Head to head section: a summary of every meeting on file (JBL record first; tournament games listed, not counted), then each season's games, each opening its game. Matchup and Season To Date have a ? that says they cover 2026-27 JBL regular-season games only.
 - Non-JBL games (More tab): Map-SO's tournament games by season, 2025-26 or 2026-27, with a report where GameChanger has the full game. Game previews list tournament meetings under Last season and This season, labeled "Non-JBL game", without counting them.
 
 Database:

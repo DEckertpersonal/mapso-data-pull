@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { HelpButton } from '@/components/help-button';
 import { Card, SectionTitle, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTeamNames } from '@/hooks/use-data';
@@ -9,6 +10,7 @@ import { CELL_TEXT, MAX_TEXT_SCALE } from '@/components/table';
 import { Game, gameStatus } from '@/lib/api';
 import type { StatRow } from '@/lib/team-stats';
 import { monthDay } from '@/lib/time';
+import { CURRENT_SEASON } from '@/lib/supabase';
 
 // "Season To Date" on Game Preview: both teams' completed games, the opponents they share,
 // and a few plain-language takeaways. Forfeits count in records but not in margins.
@@ -47,6 +49,9 @@ const record = (rs: Result[]) => {
   const t = rs.filter(r => r.res === 'T').length;
   return `${w}-${l}${t ? `-${t}` : ''}`;
 };
+const HELP =
+  `Each team's ${CURRENT_SEASON} JBL regular-season games only, from the scores JBL has posted, and the opponents both teams have played. ` +
+  'Last season, playoff and non-JBL (tournament) games are not included.';
 const openGame = (g: Game) => router.push({ pathname: '/game/[league]/[id]', params: { league: g.league, id: g.id } });
 
 export function SeasonToDate({ game, games, awayRow, homeRow }: { game: Game; games: Game[]; awayRow?: StatRow; homeRow?: StatRow }) {
@@ -75,7 +80,7 @@ export function SeasonToDate({ game, games, awayRow, homeRow }: { game: Game; ga
 
   return (
     <>
-      <SectionTitle>Season To Date</SectionTitle>
+      <SectionTitle help={<HelpButton label="What Season To Date covers" title="Season To Date" message={HELP} />}>Season To Date</SectionTitle>
 
       {/* Every completed game, as margin bars */}
       <Card style={{ gap: Spacing.md }}>
