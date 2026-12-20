@@ -1,9 +1,10 @@
 import { StyleSheet, View } from 'react-native';
 
 import { CELL_TEXT, COLUMN_GAP, MAX_TEXT_SCALE, useTableMetrics } from '@/components/table';
+import { PastGameLink } from '@/components/past-game-link';
 import { Card, Empty, Loading, Screen, SectionTitle, T, TeamBadge } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { useHistory, usePastStandings } from '@/hooks/use-data';
+import { useHistory, usePastReportId, usePastStandings, useTeamNames } from '@/hooks/use-data';
 import { useTheme } from '@/hooks/use-theme';
 import { divisionName, isMapSo, ordinal } from '@/lib/divisions';
 import { mapSoResult, mapSoSeasons, PastTeamSeason, previousSeason } from '@/lib/history';
@@ -29,6 +30,8 @@ function SeasonBlock({ s, showSeason }: { s: PastTeamSeason; showSeason: boolean
   const m = useTableMetrics();
   /** A right-aligned number column: scaled width, and the shared gap before it. */
   const numCol = (base: number) => [styles.num, { width: m.w(base), marginLeft: COLUMN_GAP - GAP }];
+  const reportId = usePastReportId();
+  const names = useTeamNames();
   const table = usePastStandings(s.league, s.season).data ?? [];
   const results = s.games.map(mapSoResult);
   const w = results.filter(r => r.result === 'W').length;
@@ -57,17 +60,18 @@ function SeasonBlock({ s, showSeason }: { s: PastTeamSeason; showSeason: boolean
         {s.games.map((g, i) => {
           const r = mapSoResult(g);
           return (
-            <View key={`${g.date}|${g.home}|${g.away}`} style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }]}>
-              <T variant="secondary" {...CELL_TEXT} style={{ width: m.w(56) }}>{monthDay(dateOf(g.date))}</T>
-              <T variant="secondary" {...CELL_TEXT} style={{ width: m.w(22) }}>{r.home ? 'vs' : '@'}</T>
+            <PastGameLink key={`${g.date}|${g.home}|${g.away}`} game={g} id={reportId(g)} arrow="aligned" style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }]}>
+              <T variant="secondary" {...CELL_TEXT} style={{ width: m.w(49) }}>{monthDay(dateOf(g.date))}</T>
+              <T variant="secondary" {...CELL_TEXT} style={{ width: m.w(17) }}>{r.home ? 'vs' : '@'}</T>
               <TeamBadge name={r.opponent} size={22} />
-              <T variant="body" numberOfLines={1} style={{ flex: 1 }}>{r.opponent}</T>
+              <T variant="body" {...CELL_TEXT} style={{ flex: 1, fontSize: 14 }}>{names.plain(s.league, r.opponent)}</T>
               <T variant="label" {...CELL_TEXT} style={{ color: r.result === 'W' ? t.win : r.result === 'L' ? t.accent : t.textSecondary, width: m.w(18) }}>{r.result}</T>
               <T variant="label" {...CELL_TEXT} style={styles.num}>{r.us}-{r.them}</T>
-            </View>
+            </PastGameLink>
           );
         })}
       </Card>
+      {s.games.some(reportId) ? <T variant="caption">Games with an arrow have a game report.</T> : null}
       {s.games.some(g => g.isForfeit) ? <T variant="caption">Includes forfeits.</T> : null}
 
       {table.length ? (

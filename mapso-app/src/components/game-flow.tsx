@@ -13,10 +13,10 @@ const HEIGHT = 180;
 const LINE = 2.5;
 
 /** Both teams' running score as step lines. Touch or drag across it to see the score at that point. */
-export function GameFlow({ league, report, opponent, weAreHome }: { league: string; report: GameReport; opponent: string; weAreHome: boolean }) {
+export function GameFlow({ league, season, report, opponent, weAreHome }: { league: string; season?: string; report: GameReport; opponent: string; weAreHome: boolean }) {
   const t = useTheme();
   const m = useTableMetrics();
-  const flow = useScoreFlow(league, report.gameId).data ?? [];
+  const flow = useScoreFlow(league, report.gameId, season).data ?? [];
   const [width, setWidth] = useState(0);
   const [touched, setTouched] = useState<number | null>(null);
   if (flow.length < 2) return null;
@@ -32,7 +32,7 @@ export function GameFlow({ league, report, opponent, weAreHome }: { league: stri
   const at = touched == null ? flow.length - 1 : flowIndexAt(flow, touched);
   const now = flow[at];
   const period = Math.min(periods - 1, Math.floor(touched ?? 0));
-  const when = touched == null ? 'Final' : periodLabel(report.periodType, period);
+  const when = touched == null ? 'Final' : periods === 1 ? 'During the game' : periodLabel(report.periodType, period);
   const touch = (pageX: number) => width > 0 && setTouched(Math.min(periods, Math.max(0, (pageX / width) * periods)));
   const move = (by: number) => setTouched(flow[Math.min(flow.length - 1, Math.max(0, at + by))].x);
 
@@ -106,7 +106,7 @@ export function GameFlow({ league, report, opponent, weAreHome }: { league: stri
         </View>
         <View style={[styles.periods, { marginLeft: m.w(24) }]}>
           {report.periods.map((_, i) => (
-            <T key={i} variant="caption" {...CELL_TEXT} style={styles.period}>{periodLabel(report.periodType, i)}</T>
+            <T key={i} variant="caption" {...CELL_TEXT} style={styles.period}>{periods === 1 ? 'Full game' : periodLabel(report.periodType, i)}</T>
           ))}
         </View>
         <T variant="caption" {...CELL_TEXT} style={styles.axis}>Game progression</T>
@@ -126,7 +126,7 @@ export function GameFlow({ league, report, opponent, weAreHome }: { league: stri
   );
 }
 
-/** A score over time: flat until the next basket, then straight up. */
+/** A score over time: flat until the next basket, then straight up (or down, when the scorekeeper corrects it). */
 function StepLine({ flow, side, color, px, py }: { flow: FlowPoint[]; side: 'us' | 'them'; color: string; px: (x: number) => number; py: (score: number) => number }) {
   const changes = flow.filter((p, i) => i === 0 || p[side] !== flow[i - 1][side]);
   const end = flow[flow.length - 1].x;
@@ -140,7 +140,7 @@ function StepLine({ flow, side, color, px, py }: { flow: FlowPoint[]; side: 'us'
         return (
           <View key={p.x}>
             <View style={{ position: 'absolute', left: x - LINE / 2, top: y - LINE / 2, width: next - x + LINE, height: LINE, backgroundColor: color }} />
-            {from > y ? <View style={{ position: 'absolute', left: x - LINE / 2, top: y - LINE / 2, width: LINE, height: from - y + LINE, backgroundColor: color }} /> : null}
+            {from !== y ? <View style={{ position: 'absolute', left: x - LINE / 2, top: Math.min(from, y) - LINE / 2, width: LINE, height: Math.abs(from - y) + LINE, backgroundColor: color }} /> : null}
           </View>
         );
       })}

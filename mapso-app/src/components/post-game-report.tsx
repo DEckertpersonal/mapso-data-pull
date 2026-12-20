@@ -12,23 +12,30 @@ import { useTheme } from '@/hooks/use-theme';
 import { Game } from '@/lib/api';
 import { GAME_STATS_SOURCE } from '@/lib/data-sources';
 import { isMapSo } from '@/lib/divisions';
-import { GameReport, periodLabel, recap, reportRows } from '@/lib/report';
+import { GameReport, madeShotRows, madeShotsOnly, onePeriod, periodLabel, recap, reportRows, scoreCorrection } from '@/lib/report';
 
 /** Everything the scorebook adds to a finished game. Shows nothing for games without a report. */
-export function PostGameReport({ game }: { game: Game }) {
+export function PostGameReport({ game, season }: { game: Game; season?: string }) {
   const names = useTeamNames();
-  const reports = useReports(game.league);
+  const reports = useReports(game.league, season);
   const report = reports.data?.find(r => r.gameId === game.id);
   if (!report || !(isMapSo(game.home) || isMapSo(game.away))) return null;
 
   const weAreHome = isMapSo(game.home);
   const opponent = names.plain(game.league, weAreHome ? game.away : game.home);
+  const rows = reportRows([report]);
+  const partial = madeShotsOnly(report);
+  const corrections = ([['Map-SO', scoreCorrection(report.us)], [opponent, scoreCorrection(report.them)]] as const).filter(([, by]) => by !== 0);
   return (
     <>
-      <SectionTitle>Score by period</SectionTitle>
-      <LineScore report={report} opponent={opponent} weAreHome={weAreHome} />
+      {onePeriod(report) ? null : (
+        <>
+          <SectionTitle>Score by period</SectionTitle>
+          <LineScore report={report} opponent={opponent} weAreHome={weAreHome} />
+        </>
+      )}
 
-      <GameFlow league={game.league} report={report} opponent={opponent} weAreHome={weAreHome} />
+      <GameFlow league={game.league} season={season} report={report} opponent={opponent} weAreHome={weAreHome} />
 
       <SectionTitle>Recap</SectionTitle>
       <Card>
@@ -37,10 +44,12 @@ export function PostGameReport({ game }: { game: Game }) {
 
       <SectionTitle help={<HelpButton label="Where Team stats come from" title="Team stats" message={GAME_STATS_SOURCE} />}>Team stats</SectionTitle>
       <Card style={{ paddingVertical: Spacing.xs }}>
-        <TeamStatList rows={reportRows([report])} opponent={opponent} opponentFirst={weAreHome} />
+        <TeamStatList rows={partial ? madeShotRows(rows) : rows} opponent={opponent} opponentFirst={weAreHome} />
       </Card>
       <T variant="caption">
-        Highlighted: the better number. “--” means not recorded. <StatsHelpText />
+        {partial ? 'Only made shots are shown. Missed shots weren’t fully recorded in this game.' : 'Highlighted: the better number. “--” means not recorded.'}
+        {corrections.map(([name, by]) => ` The scorekeeper ${by < 0 ? 'took' : 'added'} ${Math.abs(by)} point${Math.abs(by) === 1 ? '' : 's'} ${by < 0 ? 'away from' : 'to'} ${name} during the game, so ${name}’s made shots add up to ${by < 0 ? 'more' : 'less'} than the final score.`)}{' '}
+        <StatsHelpText />
       </T>
     </>
   );

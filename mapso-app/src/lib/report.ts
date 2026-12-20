@@ -1,6 +1,6 @@
 // Post Game Report: types and the numbers behind it. Team stats only, nothing about players.
 
-/** The one division with scorebook data. */
+/** The one division with scorebook data this season. */
 export const REPORT_LEAGUE = 'G6-Gold';
 
 export interface TeamTotals {
@@ -114,7 +114,24 @@ export function reportRows(games: Pick<GameReport, 'us' | 'them'>[]): ReportRow[
   ];
 }
 
-/** Two or three plain sentences, built from the numbers by fixed rules. */
+/**
+ * Some games were scored by entering made shots and few or no misses. No team makes more than 4 of
+ * every 5 shots, so a side that seems to marks such a game. Only its made shots can be trusted.
+ */
+export function madeShotsOnly(r: Pick<GameReport, 'us' | 'them'>): boolean {
+  return [r.us, r.them].some(s => s.fga > 0 && s.fgm / s.fga > 0.8);
+}
+
+/** The rows that hold up in such a game. */
+export const madeShotRows = (rows: ReportRow[]) => rows.filter(r => ['fgm', 'threePm', 'ftm'].includes(r.key));
+
+/** Points a scorekeeper added or took away by hand, which no shot accounts for. Usually 0. */
+export const scoreCorrection = (s: TeamTotals) => s.pts - (2 * s.fgm + s.threePm + s.ftm);
+
+/** Logged as one long period, so there is no score by period or at halftime. */
+export const onePeriod = (r: Pick<GameReport, 'periods'>) => r.periods.length < 2;
+
+/** One to three plain sentences, built from the numbers by fixed rules. */
 export function recap(r: GameReport, opponent: string): string {
   const [us, them] = [r.us.pts, r.them.pts];
   const out: string[] = [];
@@ -125,6 +142,11 @@ export function recap(r: GameReport, opponent: string): string {
     out.push(`${opponent} beat Map-SO ${them}-${us}${r.ourLargestLead >= 5 ? `, after Map-SO led by as many as ${r.ourLargestLead}` : ''}.`);
   } else {
     out.push(`Map-SO and ${opponent} tied ${us}-${them}.`);
+  }
+
+  if (onePeriod(r)) {
+    if (r.leadChanges > 1) out.push(`The lead changed hands ${r.leadChanges} times.`);
+    return out.join(' ');
   }
 
   const firstHalf = r.periods.slice(0, r.periodType === 'half' ? 1 : 2);
@@ -138,6 +160,8 @@ export function recap(r: GameReport, opponent: string): string {
     const most = weLed && us > them ? r.ourLargestLead : !weLed && them > us ? r.theirLargestLead : 0;
     out.push(`${weLed ? 'Map-SO' : opponent} led ${Math.max(hu, ht)}-${Math.min(hu, ht)} at halftime${most > lead ? ` and by as many as ${most} overall` : ''}.`);
   }
+
+  if (madeShotsOnly(r)) return out.join(' ');
 
   // The wider gap of turnovers and rebounds, if either is worth a mention.
   const tov = r.them.tov - r.us.tov;

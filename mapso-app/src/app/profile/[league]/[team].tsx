@@ -2,9 +2,10 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { SeasonStats } from '@/components/season-stats';
+import { PastGameLink } from '@/components/past-game-link';
 import { Card, Empty, Loading, Pill, Screen, SectionTitle, T, TeamBadge } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { openInMaps, useDivisionGames, useHistory, useStandings, useTeamNames, useVenues, venueLabel } from '@/hooks/use-data';
+import { openInMaps, useDivisionGames, useHistory, usePastReportId, useStandings, useTeamNames, useVenues, venueLabel } from '@/hooks/use-data';
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme';
 import { CELL_TEXT, useTableMetrics } from '@/components/table';
@@ -29,6 +30,7 @@ export default function TeamProfileScreen() {
   const names = useTeamNames();
   const venues = useVenues();
   const history = useHistory();
+  const reportId = usePastReportId();
   const now = useNow();
 
   const table = standings.data ?? [];
@@ -116,14 +118,14 @@ export default function TeamProfileScreen() {
                 const us = home ? g.homeScore : g.awayScore;
                 const them = home ? g.awayScore : g.homeScore;
                 return (
-                  <View key={g.date + g.home} style={[styles.schedRow, (i > 0 || vsMapSo.length > 0) && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }]}>
+                  <PastGameLink key={g.date + g.home} game={g} id={reportId(g)} style={[styles.schedRow, (i > 0 || vsMapSo.length > 0) && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }]}>
                     <View style={{ width: m.w(64) }}>
                       <T variant="caption" {...CELL_TEXT}>{previousSeason()}</T>
                       <T variant="label" {...CELL_TEXT}>{monthDay(new Date(+g.date.slice(0, 4), +g.date.slice(5, 7) - 1, +g.date.slice(8, 10)))}</T>
                     </View>
                     <T variant="body" style={{ flex: 1 }} numberOfLines={1}>{home ? 'vs' : '@'} Map-SO</T>
                     <ResultText us={us} them={them} />
-                  </View>
+                  </PastGameLink>
                 );
               })}
             </Card>

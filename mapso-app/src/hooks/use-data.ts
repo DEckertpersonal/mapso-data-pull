@@ -1,17 +1,21 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { Linking } from 'react-native';
 
-import { fetchClubGames, fetchClubTeams, fetchDivisionGames, fetchHistory, fetchRecords, fetchReports, fetchScoreFlow, fetchStandings, fetchTeamNames, fetchVenues, TeamNames, Venue } from '@/lib/api';
+import { fetchClubGames, fetchClubTeams, fetchDivisionGames, fetchHistory, fetchPastReportIds, fetchRecords, fetchReports, fetchScoreFlow, fetchStandings, fetchTeamNames, fetchVenues, PastGame, pastGameKey, TeamNames, Venue } from '@/lib/api';
 import { isMapSo } from '@/lib/divisions';
 import { REPORT_LEAGUE } from '@/lib/report';
+import { CURRENT_SEASON } from '@/lib/supabase';
 import { useCachedQuery } from './use-cached-query';
 
 export const useClubTeams = () => useCachedQuery('club-teams', fetchClubTeams);
 
 export const useClubGames = () => useCachedQuery('club-games', fetchClubGames);
 
-export const useDivisionGames = (league: string | null) =>
-  useCachedQuery(league ? `games:${league}` : null, () => fetchDivisionGames(league!));
+/** Saved data for an earlier season gets its own key. */
+const inSeason = (season: string) => (season === CURRENT_SEASON ? '' : `${season}:`);
+
+export const useDivisionGames = (league: string | null, season = CURRENT_SEASON) =>
+  useCachedQuery(league ? `games:${inSeason(season)}${league}` : null, () => fetchDivisionGames(league!, season));
 
 export const useStandings = (league: string | null) =>
   useCachedQuery(league ? `standings:${league}` : null, () => fetchStandings(league!));
@@ -21,15 +25,21 @@ export const usePastStandings = (league: string | null, season: string) =>
   useCachedQuery(league ? `standings:${season}:${league}` : null, () => fetchStandings(league!, season));
 
 /** Post Game Reports for a division; null data where there are none. */
-export const useReports = (league: string) =>
-  useCachedQuery(league === REPORT_LEAGUE ? `reports:${league}` : null, () => fetchReports(league));
+export const useReports = (league: string, season = CURRENT_SEASON) =>
+  useCachedQuery(season !== CURRENT_SEASON || league === REPORT_LEAGUE ? `reports:${inSeason(season)}${league}` : null, () => fetchReports(league, season));
 
 /** One game's running score, for the Game flow chart. */
-export const useScoreFlow = (league: string, gameId: string) =>
-  useCachedQuery(`flow:${league}:${gameId}`, () => fetchScoreFlow(league, gameId));
+export const useScoreFlow = (league: string, gameId: string, season = CURRENT_SEASON) =>
+  useCachedQuery(`flow:${inSeason(season)}${league}:${gameId}`, () => fetchScoreFlow(league, gameId, season));
 
 /** Every completed game from earlier seasons. */
 export const useHistory = () => useCachedQuery('history', fetchHistory);
+
+/** Looks up the Game ID of an earlier season's game, if it has a report to open. */
+export function usePastReportId() {
+  const ids = useCachedQuery('past-reports', fetchPastReportIds).data;
+  return useCallback((g: PastGame): string | undefined => ids?.[pastGameKey(g)], [ids]);
+}
 
 /**
  * Short names from the ref_teams table: `compact` for tight spots ("Newark Star", "Madison-M"),

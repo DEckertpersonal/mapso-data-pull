@@ -13,6 +13,7 @@ Over-the-air updates since:
 - Team stats follow the layout of Season stats.
 - Shots made and attempted have their own rows.
 - A "?" beside Season stats and Team stats names the data source.
+- Five games from last season (Girls 5th Gold) open from 2025-26 Results, with a score chart, recap and team stats.
 
 Database:
 

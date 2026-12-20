@@ -68,11 +68,20 @@ Two quirks in the source are allowed, because they are real:
 
 ## Last season
 
-GameChanger games from 2025-26 (Girls 5th Gold) can be stored, but **the app does not show them**. It only asks for the current season. Before showing them, note:
+Five GameChanger games from 2025-26 (Girls 5th Gold) are in the app. They open from 2025-26 Results (under More) and from last season's meetings on this season's game and team pages. A game added later appears the same way, with no app change, once the release rule passes.
 
-- The set is incomplete, so season averages would mislead.
-- Chester/Mendham (1/16/26) was logged as a single period, so it has no halftime score, and the Recap would state one wrongly.
-- Scotch Plains (1/18/26) has every Map-SO rebound logged as defensive.
+The set is incomplete, so **there are no season averages for last season**.
+
+| Game | What the app shows |
+|---|---|
+| Kittatinny (2/7/26) | Everything |
+| Chester/Mendham (1/16/26), Scotch Plains (1/18/26), Summit (1/24/26), Clark (2/3/26) | Team stats list made shots only: FGM, 3PM, FTM |
+
+Rules in `src/lib/report.ts`, applied to every game in any season:
+
+- **Made shots only.** Some games were scored by entering made shots and few or no misses. When either team appears to make more than 80% of its field goals, the app hides attempts, percentages, rebounds, turnovers and the other stats, and the Recap leaves out turnovers and rebounds.
+- **One period.** A game logged as one long period (Chester/Mendham) has no Score by period and no halftime sentence.
+- **Score corrections.** When made shots do not add up to the final score, a note says by how much. Scotch Plains had 3 points taken away during the game.
 
 ## Privacy rules
 

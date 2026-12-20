@@ -1,6 +1,6 @@
 import type { FlowPoint, GameReport, TeamTotals } from './report';
 import { CURRENT_SEASON, supabase } from './supabase';
-import { parseGameDateTime } from './time';
+import { dayKey, parseGameDateTime } from './time';
 
 // Read-only queries against the same views the website uses. Every per-division query
 // filters by League + Season (Supabase returns at most 1,000 rows per request).
@@ -85,12 +85,12 @@ export async function fetchClubTeams(): Promise<ClubTeam[]> {
 }
 
 /** Every game in one division (both Map-SO and other teams). */
-export async function fetchDivisionGames(league: string): Promise<Game[]> {
+export async function fetchDivisionGames(league: string, season = CURRENT_SEASON): Promise<Game[]> {
   const { data, error } = await supabase
     .from('v2_schedule')
     .select('*')
     .eq('League', league)
-    .eq('Season', CURRENT_SEASON);
+    .eq('Season', season);
   if (error) throw new Error(error.message);
   return (data ?? [])
     .map((r: Record<string, unknown>): Game | null => {
@@ -260,9 +260,28 @@ export async function fetchHistory(): Promise<PastGame[]> {
     .sort((a, b) => b.date.localeCompare(a.date));
 }
 
-/** Every game report in a division this season. Team totals only. */
-export async function fetchReports(league: string): Promise<GameReport[]> {
-  const read = (view: string) => supabase.from(view).select('*').eq('league', league).eq('season', CURRENT_SEASON);
+/** Earlier seasons' games that have a report: pastGameKey -> Game ID. */
+export async function fetchPastReportIds(): Promise<Record<string, string>> {
+  const reports = await supabase.from('v2_report_games').select('season,league,game_id').neq('season', CURRENT_SEASON);
+  if (reports.error) throw new Error(reports.error.message);
+  const rows = reports.data ?? [];
+  const divisions = [...new Map(rows.map(r => [`${r.season}|${r.league}`, r])).values()];
+  const out: Record<string, string> = {};
+  for (const { season, league } of divisions) {
+    const ids = new Set(rows.filter(r => r.season === season && r.league === league).map(r => str(r.game_id)));
+    for (const g of await fetchDivisionGames(league, season)) {
+      if (ids.has(g.id)) out[pastGameKey({ season, league, date: dayKey(new Date(g.start)), home: g.home, away: g.away })] = g.id;
+    }
+  }
+  return out;
+}
+
+export const pastGameKey = (g: Pick<PastGame, 'season' | 'league' | 'date' | 'home' | 'away'>) =>
+  [g.season, g.league, g.date, g.home, g.away].join('|').toLowerCase();
+
+/** Every game report in a division and season. Team totals only. */
+export async function fetchReports(league: string, season = CURRENT_SEASON): Promise<GameReport[]> {
+  const read = (view: string) => supabase.from(view).select('*').eq('league', league).eq('season', season);
   const [games, periods, totals] = await Promise.all([
     read('v2_report_games'),
     read('v2_report_periods').order('period_number'),
@@ -299,12 +318,12 @@ export async function fetchReports(league: string): Promise<GameReport[]> {
 }
 
 /** The running score of one game, in order. */
-export async function fetchScoreFlow(league: string, gameId: string): Promise<FlowPoint[]> {
+export async function fetchScoreFlow(league: string, gameId: string, season = CURRENT_SEASON): Promise<FlowPoint[]> {
   const { data, error } = await supabase
     .from('v2_report_score_flow')
     .select('progress,mapso_score,opponent_score')
     .eq('league', league)
-    .eq('season', CURRENT_SEASON)
+    .eq('season', season)
     .eq('game_id', gameId)
     .order('flow_sequence');
   if (error) throw new Error(error.message);

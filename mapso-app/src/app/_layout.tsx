@@ -31,6 +31,7 @@ function Navigator() {
         <Stack.Screen name="teams" options={{ presentation: 'modal', title: 'Teams I Follow' }} />
         <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
         <Stack.Screen name="game/[league]/[id]" options={{ title: 'Game' }} />
+        <Stack.Screen name="past/[season]/[league]/[id]" options={{ title: 'Game' }} />
         <Stack.Screen name="team/[league]" options={{ title: '' }} />
         <Stack.Screen name="profile/[league]/[team]" options={{ title: '' }} />
         <Stack.Screen name="history" options={{ title: '' }} />
