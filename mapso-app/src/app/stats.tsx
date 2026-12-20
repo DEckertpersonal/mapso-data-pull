@@ -8,7 +8,7 @@ import { RATINGS_NOTE, STAT_GROUPS } from '@/lib/stat-glossary';
 export default function DataDictionaryScreen() {
   const t = useTheme();
   return (
-    <Screen title="Data Dictionary" subtitle="What each Standings column means" updatedAt={null}>
+    <Screen title="Data Dictionary" subtitle="What each stat means" updatedAt={null}>
       {STAT_GROUPS.map(g => (
         <View key={g.title}>
           <SectionTitle>{g.title}</SectionTitle>

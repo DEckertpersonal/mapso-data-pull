@@ -49,12 +49,16 @@ export function periodLabel(type: GameReport['periodType'], index: number): stri
   return index === regular ? 'OT' : `${index - regular + 1}OT`;
 }
 
+const DASH = '--';
 const pct = (made: number, tried: number) => (tried > 0 ? (100 * made) / tried : null);
 
 /** One row of a two-team stat table. */
 export interface ReportRow {
   key: string;
+  /** Short name, as on a stat sheet. Explained in stat-glossary.ts. */
   label: string;
+  /** Long name, read aloud by VoiceOver. */
+  name: string;
   group: string;
   us: string;
   them: string;
@@ -72,42 +76,41 @@ export function reportRows(games: Pick<GameReport, 'us' | 'them'>[]): ReportRow[
   const sum = (side: 'us' | 'them', k: keyof TeamTotals) => games.reduce((a, g) => a + (g[side][k] ?? 0), 0);
   const avg = (v: number) => (n === 1 ? String(v) : (v / n).toFixed(1));
 
-  const count = (key: keyof TeamTotals, label: string, group: string, good: 1 | -1): ReportRow => {
+  const count = (key: keyof TeamTotals, label: string, name: string, group: string, good: 1 | -1): ReportRow => {
     const [a, b] = [sum('us', key), sum('them', key)];
-    return { key, label, group, us: avg(a), them: avg(b), better: Math.sign(a - b) * good || 0 };
+    return { key, label, name, group, us: avg(a), them: avg(b), better: Math.sign(a - b) * good || 0 };
   };
-  const shots = (label: string, short: string, made: keyof TeamTotals, tried: keyof TeamTotals): ReportRow[] => {
+  const shots = (label: string, name: string, made: keyof TeamTotals, tried: keyof TeamTotals): ReportRow[] => {
     const [am, at, bm, bt] = [sum('us', made), sum('us', tried), sum('them', made), sum('them', tried)];
     const [a, b] = [pct(am, at), pct(bm, bt)];
-    const text = (p: number | null) => (p == null ? '--' : `${p.toFixed(1)}%`);
+    const text = (p: number | null) => (p == null ? DASH : `${p.toFixed(1)}%`);
     return [
-      { key: made, label, group: 'Shooting', us: `${avg(am)}-${avg(at)}`, them: `${avg(bm)}-${avg(bt)}`, better: 0 },
-      { key: `${made}%`, label: short, group: 'Shooting', us: text(a), them: text(b), better: a == null || b == null ? 0 : Math.sign(a - b) },
+      { key: made, label, name: `${name}s made and attempted`, group: 'Scoring', us: `${avg(am)}-${avg(at)}`, them: `${avg(bm)}-${avg(bt)}`, better: 0 },
+      { key: `${made}%`, label: `${label}%`, name: `${name} percentage`, group: 'Scoring', us: text(a), them: text(b), better: a == null || b == null ? 0 : Math.sign(a - b) },
     ];
   };
-
-  return [
-    ...(n > 1 ? [count('pts', 'Points', 'Scoring', 1)] : []),
-    ...shots('Field goals', 'Field goal %', 'fgm', 'fga'),
-    ...shots('Three-pointers', 'Three-point %', 'threePm', 'threePa'),
-    ...shots('Free throws', 'Free throw %', 'ftm', 'fta'),
-    count('reb', 'Rebounds', 'Rebounds', 1),
-    count('oreb', 'Offensive', 'Rebounds', 1),
-    count('dreb', 'Defensive', 'Rebounds', 1),
-    count('tov', 'Turnovers', 'Turnovers and fouls', -1),
-    count('pf', 'Fouls', 'Turnovers and fouls', -1),
-  ];
-}
-
-/** Stats recorded for Map-SO only. */
-export function ourOnlyRows(games: Pick<GameReport, 'us'>[]): { key: string; label: string; value: string }[] {
-  const keys = [['ast', 'Assists'], ['stl', 'Steals'], ['blk', 'Blocks']] as const;
-  return keys.flatMap(([key, label]) => {
+  // Recorded for Map-SO only, so the opponent's side is a dash.
+  const oursOnly = (key: 'ast' | 'stl' | 'blk', label: string, name: string): ReportRow[] => {
     const kept = games.map(g => g.us[key]).filter((v): v is number => v != null);
     if (kept.length === 0) return [];
     const total = kept.reduce((a, b) => a + b, 0);
-    return [{ key, label, value: games.length === 1 ? String(total) : (total / kept.length).toFixed(1) }];
-  });
+    return [{ key, label, name, group: 'Other', us: n === 1 ? String(total) : (total / kept.length).toFixed(1), them: DASH, better: 0 }];
+  };
+
+  return [
+    ...(n > 1 ? [count('pts', 'PPG', 'Points per game', 'Scoring', 1)] : []),
+    ...shots('FG', 'Field goal', 'fgm', 'fga'),
+    ...shots('3P', 'Three-pointer', 'threePm', 'threePa'),
+    ...shots('FT', 'Free throw', 'ftm', 'fta'),
+    count('reb', 'REB', 'Rebounds', 'Rebounds', 1),
+    count('oreb', 'OREB', 'Offensive rebounds', 'Rebounds', 1),
+    count('dreb', 'DREB', 'Defensive rebounds', 'Rebounds', 1),
+    count('tov', 'TO', 'Turnovers', 'Other', -1),
+    count('pf', 'FOUL', 'Fouls', 'Other', -1),
+    ...oursOnly('ast', 'AST', 'Assists'),
+    ...oursOnly('stl', 'STL', 'Steals'),
+    ...oursOnly('blk', 'BLK', 'Blocks'),
+  ];
 }
 
 /** Two or three plain sentences, built from the numbers by fixed rules. */

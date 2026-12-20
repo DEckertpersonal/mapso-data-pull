@@ -1,15 +1,16 @@
 import { StyleSheet, View } from 'react-native';
 
-import { CompareTable } from '@/components/compare-table';
 import { GameFlow } from '@/components/game-flow';
+import { StatsHelpText } from '@/components/season-stats';
 import { CELL_TEXT, COLUMN_GAP, useTableMetrics } from '@/components/table';
+import { TeamStatList } from '@/components/team-stat-list';
 import { Card, SectionTitle, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useReports, useTeamNames } from '@/hooks/use-data';
 import { useTheme } from '@/hooks/use-theme';
 import { Game } from '@/lib/api';
 import { isMapSo } from '@/lib/divisions';
-import { GameReport, ourOnlyRows, periodLabel, recap, reportRows } from '@/lib/report';
+import { GameReport, periodLabel, recap, reportRows } from '@/lib/report';
 
 /** Everything the scorebook adds to a finished game. Shows nothing for games without a report. */
 export function PostGameReport({ game }: { game: Game }) {
@@ -20,7 +21,6 @@ export function PostGameReport({ game }: { game: Game }) {
 
   const weAreHome = isMapSo(game.home);
   const opponent = names.plain(game.league, weAreHome ? game.away : game.home);
-  const rows = reportRows([report]);
   return (
     <>
       <SectionTitle>Score by period</SectionTitle>
@@ -33,33 +33,13 @@ export function PostGameReport({ game }: { game: Game }) {
         <T variant="body" style={{ lineHeight: 23 }}>{recap(report, opponent)}</T>
       </Card>
 
-      <SectionTitle>Team comparison</SectionTitle>
-      <Card style={{ paddingVertical: Spacing.sm }}>
-        <CompareTable
-          left={weAreHome ? opponent : 'Map-SO'}
-          right={weAreHome ? 'Map-SO' : opponent}
-          rows={[
-            ...rows.map((r, i) => ({
-              key: r.key,
-              label: r.label,
-              left: weAreHome ? r.them : r.us,
-              right: weAreHome ? r.us : r.them,
-              better: weAreHome ? r.better : -r.better,
-              group: rows[i - 1]?.group !== r.group ? r.group : undefined,
-            })),
-            // Not recorded for opponents, so their side stays empty.
-            ...ourOnlyRows([report]).map((r, i) => ({
-              key: r.key,
-              label: r.label,
-              left: weAreHome ? '' : r.value,
-              right: weAreHome ? r.value : '',
-              better: 0,
-              group: i === 0 ? 'Map-SO only' : undefined,
-            })),
-          ]}
-        />
-        <T variant="caption" style={{ textAlign: 'center', marginTop: Spacing.sm }}>Highlighted: the better number in each row.</T>
+      <SectionTitle>Team stats</SectionTitle>
+      <Card style={{ paddingVertical: Spacing.xs }}>
+        <TeamStatList rows={reportRows([report])} opponent={opponent} opponentFirst={weAreHome} />
       </Card>
+      <T variant="caption">
+        Highlighted: the better number. “--” means not recorded. <StatsHelpText />
+      </T>
     </>
   );
 }

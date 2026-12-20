@@ -74,6 +74,24 @@ export const STAT_GROUPS: { title: string; stats: StatInfo[] }[] = [
       },
     ],
   },
+  {
+    title: 'Team stats',
+    stats: [
+      { key: 'PPG', name: 'Points per game', meaning: 'Average points per game, from the games with a scorebook. Team stats are kept for Girls 6th Gold only.' },
+      { key: 'FG', name: 'Field goals', meaning: 'Shots made and attempted, three-pointers included. 7-25 means 7 made out of 25. Free throws are separate.' },
+      { key: '3P', name: 'Three-pointers', meaning: 'Three-point shots made and attempted.' },
+      { key: 'FT', name: 'Free throws', meaning: 'Free throws made and attempted.' },
+      { key: 'FG%', name: 'Shooting percentages', meaning: 'Share of shots made. 3P% and FT% work the same way.', how: 'Made ÷ attempted' },
+      { key: 'REB', name: 'Rebounds', meaning: 'Missed shots recovered, offensive and defensive together.', how: 'OREB + DREB' },
+      { key: 'OREB', name: 'Offensive rebounds', meaning: 'Rebounds of a team’s own missed shots.' },
+      { key: 'DREB', name: 'Defensive rebounds', meaning: 'Rebounds of the other team’s missed shots.' },
+      { key: 'TO', name: 'Turnovers', meaning: 'Times a team lost the ball without taking a shot. Fewer is better.' },
+      { key: 'FOUL', name: 'Fouls', meaning: 'Fouls called on a team. Fewer is better.' },
+      { key: 'AST', name: 'Assists', meaning: 'Passes that led directly to a basket. Recorded for Map-SO only.' },
+      { key: 'STL', name: 'Steals', meaning: 'Times a team took the ball from the other team. Recorded for Map-SO only.' },
+      { key: 'BLK', name: 'Blocks', meaning: 'Opponent shots blocked. Recorded for Map-SO only.' },
+    ],
+  },
 ];
 
 export const RATINGS_NOTE = 'Ratings use final scores only (forfeits count for wins and losses, not points) and get more reliable after 6–8 games.';

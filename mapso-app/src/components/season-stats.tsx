@@ -51,10 +51,16 @@ export function SeasonStats({ league, team }: { league: string; team: string }) 
       </Card>
       <T variant="caption">
         Ranked within {divisionName(league)}. {RATINGS_NOTE}{' '}
-        <T variant="caption" style={{ color: t.accent }} onPress={() => router.push('/stats')} accessibilityRole="link">What these mean</T>
+        <StatsHelpText />
       </T>
     </>
   );
+}
+
+/** The same link, for the end of a note under a card. */
+export function StatsHelpText() {
+  const t = useTheme();
+  return <T variant="caption" style={{ color: t.accent }} onPress={() => router.push('/stats')} accessibilityRole="link">What these mean</T>;
 }
 
 /** Small "Data dictionary" link for places that list stats. */
