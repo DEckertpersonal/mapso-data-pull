@@ -333,6 +333,7 @@ export async function fetchReports(league: string, season = CURRENT_SEASON): Pro
     if (!us || !them) return [];
     return [{
       gameId: str(g.game_id),
+      gameType: g.game_type === 'playoff' || g.game_type === 'tournament' ? g.game_type : 'league',
       periodType: g.period_type === 'half' ? 'half' : 'quarter',
       periods: (periods.data ?? []).filter(p => p.game_id === g.game_id).map(p => ({ us: num(p.mapso_points), them: num(p.opponent_points) })),
       us,

@@ -24,6 +24,8 @@ export interface TeamTotals {
 
 export interface GameReport {
   gameId: string;
+  /** League, playoff or tournament. Missing in saved data and before supabase/19: treat as league. */
+  gameType?: 'league' | 'playoff' | 'tournament';
   periodType: 'half' | 'quarter';
   /** Points in each period, in order. */
   periods: { us: number; them: number }[];

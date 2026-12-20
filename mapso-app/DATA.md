@@ -25,7 +25,7 @@ A GameChanger game is visible only once JBL has posted that game as final **with
 
 The rule keeps applying. If JBL later changes a score so that it no longer matches, the GameChanger detail is hidden again.
 
-**Playoff games are the exception, because JBL never posts them.** A game the owner tags "JBL playoffs" in `game-tags.json` (in the GameChanger Export) comes in as a playoff game, marked confirmed, and is visible once its `upload.sql` has run (`supabase/18_playoff_games.sql`). Running the reviewed upload is the confirmation. Playoff games never count in JBL standings or records. The app reads them from the view `v2_extra_games` (when, who, score and round), and their reports from the same `v2_report_*` views as league games.
+**Playoff games are the exception, because JBL never posts them.** A game the owner tags "JBL playoffs" in `game-tags.json` (in the GameChanger Export) comes in as a playoff game, marked confirmed, and is visible once its `upload.sql` has run (`supabase/18_playoff_games.sql`). Running the reviewed upload is the confirmation. Playoff games never count in JBL standings or records, and they stay out of the season's Team stats averages: `v2_report_games` says each game's type (`supabase/19_report_game_type.sql`), and the averages use league games only. A game report still shows a playoff game's own team stats. The app reads them from the view `v2_extra_games` (when, who, score and round), and their reports from the same `v2_report_*` views as league games.
 
 | Status | Meaning | What families see |
 |---|---|---|

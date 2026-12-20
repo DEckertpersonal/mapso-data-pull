@@ -9,7 +9,8 @@ import { reportRows } from '@/lib/report';
 
 /** Season box score numbers for Map-SO next to its opponents. Shows nothing without report data. */
 export function SeasonTeamStats({ league, played }: { league: string; played: number }) {
-  const games = useReports(league).data ?? [];
+  // Season averages describe the JBL regular season: playoff and tournament games stay out.
+  const games = (useReports(league).data ?? []).filter(g => (g.gameType ?? 'league') === 'league');
   if (games.length === 0) return null;
   return (
     <>
