@@ -12,11 +12,11 @@ Over-the-air updates since:
 
 - Team stats follow the layout of Season stats.
 - Shots made and attempted have their own rows.
+- A "?" beside Season stats and Team stats names the data source.
 
-Ready, not released yet:
+Database:
 
-- A "?" beside Season stats and Team stats names the data source (over the air).
-- GameChanger games appear only after JBL posts the same final score (database, `supabase/17_release_gate.sql`).
+- December 20: GameChanger games appear only after JBL posts the same final score (`supabase/17_release_gate.sql`).
 
 ## 1.1.0 (build 7): live since December 14, 2026
 
