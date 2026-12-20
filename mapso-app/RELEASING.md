@@ -18,6 +18,7 @@ An over-the-air update reaches only the version in `app.json`. An update sent fo
 2. For layout changes, do the simulator check in [AGENTS.md](AGENTS.md).
 3. Update [CHANGELOG.md](CHANGELOG.md).
 4. Commit and push, and confirm that the GitHub checks pass.
+   EAS stops if anything is uncommitted (`requireCommit` in `eas.json`). A build then uploads only the last commit, so the private folders beside the app (`gamechanger`, `cloudflare`, `modal`, `mapso-hawkeye`) never reach Expo.
 5. If the app needs a database change, make that first. Older versions must keep working with it.
 
 ## Over-the-air update
