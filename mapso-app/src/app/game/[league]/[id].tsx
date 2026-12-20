@@ -10,12 +10,13 @@ import { StatsHelpLink } from '@/components/season-stats';
 import { SeasonToDate } from '@/components/season-to-date';
 import { Card, Empty, Loading, Pill, SectionTitle, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { openInMaps, useDivisionGames, useHistory, usePastReportId, useStandings, useTeamNames, useVenues, venueLabel } from '@/hooks/use-data';
+import { openInMaps, useDivisionGames, useHistory, useNonJblGames, usePastReportId, useStandings, useTeamNames, useVenues, venueLabel } from '@/hooks/use-data';
 import { useTheme } from '@/hooks/use-theme';
 import { CELL_TEXT, useTableMetrics } from '@/components/table';
 import { Game, gameStatus, PastGame } from '@/lib/api';
 import { divisionName, isMapSo, ordinal, parseDivisionCode } from '@/lib/divisions';
-import { isPlayoff, lastSeasonMeetings, previousSeason } from '@/lib/history';
+import { isPlayoff, lastSeasonMeetings, nonJblMeetings, previousSeason } from '@/lib/history';
+import { CURRENT_SEASON } from '@/lib/supabase';
 import { STAT_COLS, statLeader, statRows, type StatRow } from '@/lib/team-stats';
 import { clock, friendlyDay, monthDay } from '@/lib/time';
 
@@ -27,7 +28,9 @@ export default function GameScreen() {
   const standings = useStandings(league);
   const venues = useVenues();
   const history = useHistory();
+  const nonJbl = useNonJblGames();
   const names = useTeamNames();
+  const reportId = usePastReportId();
 
   if (games.loading && !games.data) return <Loading />;
   const game = games.data?.find(g => g.id === id);
@@ -41,6 +44,8 @@ export default function GameScreen() {
   const h2h: Game[] = (games.data ?? []).filter(
     g => g.id !== game.id && gameStatus(g) === 'final' && [g.home, g.away].includes(game.home) && [g.home, g.away].includes(game.away),
   );
+  // Tournament meetings this season: listed, never counted.
+  const h2hExtra = nonJblMeetings(nonJbl.data ?? [], CURRENT_SEASON, game.away, game.home).sort((a, b) => a.date.localeCompare(b.date));
 
   const upcoming = status === 'upcoming';
   const statTable = statRows(table, games.data ?? []);
@@ -98,10 +103,10 @@ export default function GameScreen() {
 
       {upcoming ? <SeasonToDate game={game} games={games.data ?? []} awayRow={awayRow} homeRow={homeRow} /> : null}
 
-      <LastSeason league={league} away={game.away} home={game.home} history={history.data ?? []} />
+      <LastSeason league={league} away={game.away} home={game.home} history={history.data ?? []} nonJbl={nonJbl.data ?? []} />
 
       <SectionTitle>This season</SectionTitle>
-      {h2h.length === 0 ? (
+      {h2h.length === 0 && h2hExtra.length === 0 ? (
         <Empty title="First meeting this season" />
       ) : (
         <Card style={{ paddingVertical: Spacing.xs }}>
@@ -115,8 +120,19 @@ export default function GameScreen() {
               </View>
             );
           })}
+          {h2hExtra.map((g, i) => (
+            <PastGameLink key={g.id} game={g} id={reportId(g)} arrow="shown" style={[styles.h2h, (h2h.length > 0 || i > 0) && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }]}>
+              <T variant="secondary" {...CELL_TEXT} style={{ width: m.w(64) }}>{monthDay(dateOf(g.date))}</T>
+              <View style={{ flex: 1 }}>
+                <T variant="body" {...CELL_TEXT}>{winnerText(g)}</T>
+                <T variant="caption" {...CELL_TEXT}>{NON_JBL}</T>
+              </View>
+              <T variant="label" {...CELL_TEXT} style={{ fontVariant: ['tabular-nums'] }}>{Math.max(g.homeScore, g.awayScore)}-{Math.min(g.homeScore, g.awayScore)}</T>
+            </PastGameLink>
+          ))}
         </Card>
       )}
+      {h2hExtra.length > 0 ? <T variant="caption">Non-JBL games are tournament games. They don’t count in JBL standings.</T> : null}
       {games.offline ? <T variant="caption" style={{ textAlign: 'center' }}>Offline: showing saved data.</T> : null}
     </GamePage>
   );
@@ -169,7 +185,7 @@ function Matchup({ away, home, awayRow, homeRow, awayPlace, homePlace }: { away:
 const nbsp = (s: string) => s.replace(/ /g, '\u00A0').replace(/-/g, '\u2011');
 
 /** Last season's meetings of these two teams, when last season's division is on file. */
-function LastSeason({ league, away, home, history }: { league: string; away: string; home: string; history: PastGame[] }) {
+function LastSeason({ league, away, home, history, nonJbl }: { league: string; away: string; home: string; history: PastGame[]; nonJbl: PastGame[] }) {
   const t = useTheme();
   const m = useTableMetrics();
   const reportId = usePastReportId();
@@ -179,6 +195,9 @@ function LastSeason({ league, away, home, history }: { league: string; away: str
   const tracked = now && history.some(g => g.season === prev && parseDivisionCode(g.league)?.gender === now.gender && parseDivisionCode(g.league)?.grade === now.grade - 1);
   if (!tracked) return null;
   const games = lastSeasonMeetings(history, league, away, home);
+  // Tournament meetings are listed with the rest but never counted in the series.
+  const extra = nonJblMeetings(nonJbl, prev, away, home);
+  const rows = [...games, ...extra].sort((a, b) => a.date.localeCompare(b.date));
   const wins = (team: string) => games.filter(g => !g.isTie && (g.homeScore > g.awayScore ? g.home : g.away).toLowerCase() === team.toLowerCase()).length;
   const pts = (team: string) => games.reduce((n, g) => n + (g.home.toLowerCase() === team.toLowerCase() ? g.homeScore : g.awayScore), 0);
   const wa = wins(away);
@@ -188,29 +207,35 @@ function LastSeason({ league, away, home, history }: { league: string; away: str
   return (
     <>
       <SectionTitle>Last season</SectionTitle>
-      {games.length === 0 ? (
-        // Last season's data is JBL's regular season plus Map-SO's own playoff games, nothing else.
-        <Empty title={`These teams did not meet in the ${prev} regular season${isMapSo(away) || isMapSo(home) ? ' or playoffs' : ''}`} />
+      {rows.length === 0 ? (
+        // Last season's data is JBL's regular season plus Map-SO's own playoff and tournament games, nothing else.
+        <Empty title={`These teams did not meet in the ${prev} regular season${isMapSo(away) || isMapSo(home) ? ', playoffs or tournaments' : ''}`} />
       ) : (
         <Card style={{ paddingVertical: Spacing.sm }}>
-          <T variant="label">{summary}</T>
-          <T variant="caption" style={{ marginTop: 2 }}>
-            {prev} · {divisionName(games[0].league)} ·{' '}
-            <T variant="caption" style={wa > wh ? { fontWeight: '700', color: t.text } : undefined}>{nbsp(`${away} ${pts(away)}`)}</T>,{' '}
-            <T variant="caption" style={wh > wa ? { fontWeight: '700', color: t.text } : undefined}>{nbsp(`${home} ${pts(home)}`)}</T>
-          </T>
-          {games.map(g => {
+          {games.length > 0 ? (
+            <>
+              <T variant="label">{summary}</T>
+              <T variant="caption" style={{ marginTop: 2 }}>
+                {prev} · {divisionName(games[0].league)} ·{' '}
+                <T variant="caption" style={wa > wh ? { fontWeight: '700', color: t.text } : undefined}>{nbsp(`${away} ${pts(away)}`)}</T>,{' '}
+                <T variant="caption" style={wh > wa ? { fontWeight: '700', color: t.text } : undefined}>{nbsp(`${home} ${pts(home)}`)}</T>
+              </T>
+            </>
+          ) : (
+            <T variant="label">No JBL meetings in {prev}</T>
+          )}
+          {rows.map(g => {
             return (
-              <PastGameLink key={g.date + g.home} game={g} id={reportId(g)} arrow="shown" style={[styles.h2h, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border, marginTop: Spacing.sm }]}>
-                {isPlayoff(g) ? (
+              <PastGameLink key={g.id ?? g.date + g.home} game={g} id={reportId(g)} arrow="shown" style={[styles.h2h, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border, marginTop: Spacing.sm }]}>
+                {isPlayoff(g) || g.kind === 'tournament' ? (
                   <>
                     <View style={{ width: m.w(64) }}>
                       <T variant="secondary" {...CELL_TEXT}>{monthDay(new Date(+g.date.slice(0, 4), +g.date.slice(5, 7) - 1, +g.date.slice(8, 10)))}</T>
-                      <T variant="caption" {...CELL_TEXT}>{g.round}</T>
+                      {isPlayoff(g) ? <T variant="caption" {...CELL_TEXT}>{g.round}</T> : null}
                     </View>
                     <View style={{ flex: 1 }}>
                       <T variant="body" {...CELL_TEXT}>{g.away} @ {g.home}</T>
-                      <T variant="caption" {...CELL_TEXT}>Playoffs</T>
+                      <T variant="caption" {...CELL_TEXT}>{isPlayoff(g) ? 'Playoffs' : NON_JBL}</T>
                     </View>
                   </>
                 ) : (
@@ -227,9 +252,14 @@ function LastSeason({ league, away, home, history }: { league: string; away: str
           })}
         </Card>
       )}
+      {extra.length > 0 ? <T variant="caption">Non-JBL games are tournament games. They don’t count in the series.</T> : null}
     </>
   );
 }
+
+const NON_JBL = 'Non-JBL game';
+const dateOf = (iso: string) => new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
+const winnerText = (g: PastGame) => (g.isTie ? 'Tie' : `${g.homeScore > g.awayScore ? g.home : g.away} won`);
 
 const styles = StyleSheet.create({
   h2h: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.md },

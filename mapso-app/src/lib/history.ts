@@ -65,6 +65,23 @@ export function lastSeasonMeetings(history: PastGame[], league: string, a: strin
 }
 
 export const isPlayoff = (g: PastGame) => g.kind === 'playoff';
+export const isNonJbl = (g: PastGame) => g.kind === 'tournament';
+
+/** Non-JBL games between two teams in one season (only Map-SO's are on file). */
+export function nonJblMeetings(games: PastGame[], season: string, a: string, b: string): PastGame[] {
+  const A = a.toLowerCase();
+  const B = b.toLowerCase();
+  return games.filter(g => {
+    const teams = [g.home.toLowerCase(), g.away.toLowerCase()];
+    return g.season === season && teams.includes(A) && teams.includes(B);
+  });
+}
+
+/** Map-SO's wins and losses in a list of games. */
+export function record(games: PastGame[]) {
+  const r = games.map(mapSoResult);
+  return { w: r.filter(x => x.result === 'W').length, l: r.filter(x => x.result === 'L').length, t: r.filter(x => x.result === 'T').length };
+}
 
 /** "Round 1" < "Round 2" < ... < "Final". */
 const roundOrder = (round = '') => (round === 'Final' ? 99 : parseInt(round.replace(/\D/g, ''), 10) || 50);

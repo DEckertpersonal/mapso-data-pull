@@ -52,10 +52,14 @@ def league(status='Final', home=5, away=2, opponent='Testville Blue'):
                    'Home Score': home, 'Visiting Score': away, 'Game_Status': status}]}
 
 
-def run(data, schedules, playoffs=None):
+def run(data, schedules, playoffs=None, tournaments=None):
     names = imp.Names(data['box_scores'])
-    rows, summary, left_out = imp.build(data, schedules, names, playoffs)
-    return names, imp.to_sql(rows, playoffs) if rows['games'] else '', summary, left_out
+    rows, summary, left_out = imp.build(data, schedules, names, playoffs, tournaments)
+    return names, imp.to_sql(rows, playoffs, tournaments) if rows['games'] else '', summary, left_out
+
+
+def tournament(date, gc_id, opponent, score, home_away='home'):
+    return {'date': date, 'gc_id': gc_id, 'opponent': opponent, 'home_away': home_away, 'score': score}
 
 
 LAST = ('2025-26', 'G5-Gold')
@@ -142,17 +146,17 @@ class Importer(unittest.TestCase):
     def test_untagged_playoff_games_are_removed(self):
         tags = {**ROUND_1, '2026-03-14': {'round': 'Final', 'home_away': 'away', 'score': (1, 2)}}
         _, sql, _, _ = run(playoff_dataset(), last_season('Testville Blue'), tags)
-        self.assertIn("delete from scorebook.games where game_type = 'playoff' and (season, league) in "
-                      "(('2025-26','G5-Gold')) and game_date not in ('2026-02-18','2026-03-14');", sql)
+        self.assertIn("delete from scorebook.games where game_type <> 'league' and (season, league) in "
+                      "(('2025-26','G5-Gold')) and game_id not in (920260218,920260314);", sql)
 
     def test_all_tags_removed(self):
         rows, _, _ = imp.build(dataset(), league(), imp.Names(dataset()['box_scores']), {})
-        self.assertIn("delete from scorebook.games where game_type = 'playoff' and (season, league) in "
+        self.assertIn("delete from scorebook.games where game_type <> 'league' and (season, league) in "
                       "(('2026-27','G6-Gold'));", imp.to_sql(rows, {}))
 
     def test_no_tags_leaves_playoff_games_alone(self):
         _, sql, _, _ = run(dataset(), league())
-        self.assertNotIn("game_type = 'playoff'", sql)
+        self.assertNotIn("game_type <> 'league'", sql)
 
     def test_unused_tags(self):
         _, _, summary, _ = run(playoff_dataset(), last_season('Testville Blue'), ROUND_1)
@@ -161,6 +165,42 @@ class Importer(unittest.TestCase):
     def test_league_game_type(self):
         _, sql, _, _ = run(dataset(), league())
         self.assertIn("'league',null,null,false", sql)
+
+    def test_tournament_ids(self):
+        tags = imp.number_tournaments([tournament('2026-11-27', 'b', 'Chatham', (39, 40)),
+                                       tournament('2026-11-27', 'a', 'Westfield Blue 12U', (23, 25))])
+        self.assertEqual([(t['gc_id'], t['id']) for t in tags], [('a', 8202611271), ('b', 8202611272)])
+
+    def test_tournament_opponent_names(self):
+        jbl = league()[KEY] + [{'Home Team': US, 'Visiting Team': t} for t in ('Chatham Blue', 'Westfield Blue', 'Westfield White')]
+        self.assertEqual(imp.tournament_opponent('Chatham', jbl), 'Chatham Blue')
+        self.assertEqual(imp.tournament_opponent('Westfield Blue 12U', jbl), 'Westfield Blue')
+        self.assertEqual(imp.tournament_opponent('Westfield', jbl), 'Westfield')  # two teams: keep the name
+        self.assertEqual(imp.tournament_opponent('Tinton Falls 6th Grade Travel 11U', jbl), 'Tinton Falls')
+        self.assertEqual(imp.tournament_opponent('Wall', jbl), 'Wall')
+
+    def test_tournament_with_stats(self):
+        tags = imp.number_tournaments([tournament('2026-12-20', 'x', 'Testville', (5, 2))])
+        names, sql, summary, left_out = run(dataset(), league(status='To Be Played', home=0, away=0, opponent='Other'), {}, tags)
+        self.assertEqual((summary[0][2], summary[0][4], left_out), (8202612201, 'Testville', []))
+        self.assertIn("'tournament',null,'home',true", sql)
+        self.assertIn('insert into scorebook.box_scores', sql)
+        self.assertEqual(names.leaks(sql), [])
+
+    def test_score_only_tournament(self):
+        tags = imp.number_tournaments([tournament('2026-11-08', 'w', 'Wall', (21, 30)),
+                                       tournament('2026-02-16', 'n', 'North Brunswick', (23, 29), 'away')])
+        _, sql, summary, _ = run(dataset(), league(), {}, tags)
+        only = {s[2]: s for s in summary if s[2] != 1}
+        self.assertEqual(set(only), {8202611081, 8202602161})
+        self.assertEqual(only[8202602161][:2], ('2025-26', 'G5-Gold'))
+        self.assertIn("(2026-27','G6-Gold',8202611081,'2026-11-08','Wall',21,30,null,null,null,null,null,null,null"[1:], sql)
+        self.assertIn("'tournament',null,'away',true", sql)
+
+    def test_tournament_score_must_match_to_use_stats(self):
+        tags = imp.number_tournaments([tournament('2026-12-20', 'x', 'Testville', (6, 2))])
+        with self.assertRaisesRegex(SystemExit, 'tag says'):
+            run(dataset(), league(status='To Be Played', home=0, away=0, opponent='Other'), {}, tags)
 
     def test_season_and_division(self):
         self.assertEqual(imp.season_league({'game_date': '2026-02-13', 'grade': '5'}), ('2025-26', 'G5-Gold'))

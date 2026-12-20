@@ -32,9 +32,13 @@ The rule keeps applying. If JBL later changes a score so that it no longer match
 | `released` | Confirmed | Everything |
 | `unconfirmed` | Not confirmed | Nothing |
 
+**Non-JBL games (tournaments) are the same kind of exception.** A game the owner tags "Tournament" comes in confirmed, as `game_type = 'tournament'` (`supabase/20_non_jbl_games.sql`). When the dataset has the game, it comes in with everything (box score, periods, plays) and its score must match the tag. Otherwise it comes in from the tag alone, score only: no box score, no report. `v2_extra_games` says which games have a report (`has_report`). The opponent is stored under the JBL name when it is exactly one team in Map-SO's division (the owner confirmed GameChanger's Chatham, Morristown and Westfield Blue are JBL's Chatham Blue, Morristown Maroon and Westfield Blue); otherwise as GameChanger lists it, without grade or age ("Tinton Falls"). Tournament games never count in JBL standings, records, series or Team stats averages. They show in More > Non-JBL games, and on game previews under Last season and This season, labeled "Non-JBL game".
+
+A tournament game's ID is `8`, its date, then its place among that day's tournament games by GameChanger game ID (`8202611271`, `8202611272`), because two can share a day.
+
 A playoff game's ID is `9` followed by its date (2026-02-18 is `920260218`), because JBL gives it none.
 
-The round comes from the tag's note: "Round 2", "Semifinal", or "Final" (a note about the final or championship). When the importer is given `game-tags.json`, the tags are the list of playoff games: a playoff game already uploaded whose date is no longer tagged, in a division the upload covers, is removed. A tagged date with no game in the dataset is reported, not an error.
+The round comes from the tag's note: "Round 2", "Semifinal", or "Final" (a note about the final or championship). When the importer is given `game-tags.json`, the tags are the list of playoff and tournament games: one already uploaded that is no longer tagged, in a division the upload covers, is removed. A tagged date with no game in the dataset is reported, not an error.
 
 To see where every game stands, run this in the Supabase SQL editor:
 
@@ -61,10 +65,10 @@ Work on the owner's Mac. The export contains children's names, so it never goes 
    ```bash
    python3 -I scripts/import_scorebook.py <export.zip> "$HOME/MAPSO Scorebook Private" "$HOME/Gamechanger Export/data/game-tags.json"
    ```
-   The last argument is optional. Without it, playoff games are left out like any game JBL does not list. `game-tags.json` has no player names.
-2. Read the summary. Each game says `posted`, `WAITING for the league` or `playoff <round>, confirmed`. A game JBL does not list, and not tagged as a playoff game, is reported as `LEFT OUT`. The importer stops if:
+   The last argument is optional. Without it, playoff and tournament games are left out like any game JBL does not list. `game-tags.json` has no player names.
+2. Read the summary. Each game says `posted`, `WAITING for the league`, `playoff <round>, confirmed`, `tournament, confirmed` or `tournament, score only, confirmed`. A game JBL does not list, and not tagged as a playoff game, is reported as `LEFT OUT`. The importer stops if:
    - points, shots, rebounds or periods do not add up
-   - the final differs from a score JBL has posted, or from the score in a playoff tag
+   - the final differs from a score JBL has posted, or from the score in a playoff or tournament tag
    - a playoff opponent is not exactly one team in that division's JBL schedule (the game is stored under JBL's spelling; add the pair to `LEAGUE_NAMES` if it stops here)
    - any part of a player's name is still in the upload
 3. With the owner's approval, run `upload.sql` from that folder in the Supabase SQL editor. Importing a game again replaces it.
@@ -103,7 +107,7 @@ These were set by the owner. Do not relax them.
 - **No analytics or data collection, ever.**
 - **The app shows team stats only:** no player names, numbers or initials.
 - **Player names never leave the owner's Mac.** The importer replaces them with jersey number and initials. Exports and the name list never go to GitHub, Supabase or a design document.
-- Stats by player are stored in the private `scorebook` schema, which the app's key cannot read. The app reads four views, `v2_report_*`, that list team-level columns by name, and `v2_extra_games`, which lists playoff games without any player data.
+- Stats by player are stored in the private `scorebook` schema, which the app's key cannot read. The app reads four views, `v2_report_*`, that list team-level columns by name, and `v2_extra_games`, which lists playoff and tournament games without any player data.
 
 ## Changing the database
 

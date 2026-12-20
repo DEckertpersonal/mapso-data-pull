@@ -35,6 +35,7 @@ function Navigator() {
         <Stack.Screen name="team/[league]" options={{ title: '' }} />
         <Stack.Screen name="profile/[league]/[team]" options={{ title: '' }} />
         <Stack.Screen name="history" options={{ title: '' }} />
+        <Stack.Screen name="non-jbl" options={{ title: '' }} />
         <Stack.Screen name="rules" options={{ title: '' }} />
         <Stack.Screen name="privacy" options={{ title: '' }} />
         <Stack.Screen name="stats" options={{ title: '' }} />

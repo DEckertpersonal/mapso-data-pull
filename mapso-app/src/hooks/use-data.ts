@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { Linking } from 'react-native';
 
-import { fetchClubGames, fetchClubTeams, fetchDivisionGames, fetchHistory, fetchPastReportIds, fetchRecords, fetchReports, fetchScoreFlow, fetchStandings, fetchTeamNames, fetchVenues, PastGame, pastGameKey, TeamNames, Venue } from '@/lib/api';
+import { fetchClubGames, fetchClubTeams, fetchDivisionGames, fetchHistory, fetchNonJblGames, fetchPastReportIds, fetchRecords, fetchReports, fetchScoreFlow, fetchStandings, fetchTeamNames, fetchVenues, PastGame, pastGameKey, TeamNames, Venue } from '@/lib/api';
 import { isMapSo } from '@/lib/divisions';
 import { REPORT_LEAGUE } from '@/lib/report';
 import { CURRENT_SEASON } from '@/lib/supabase';
@@ -35,10 +35,16 @@ export const useScoreFlow = (league: string, gameId: string, season = CURRENT_SE
 /** Every completed game from earlier seasons. */
 export const useHistory = () => useCachedQuery('history', fetchHistory);
 
+/** Map-SO's non-JBL games (tournaments), every season. */
+export const useNonJblGames = () => useCachedQuery('non-jbl', fetchNonJblGames);
+
 /** Looks up the Game ID of an earlier season's game, if it has a report to open. */
 export function usePastReportId() {
   const ids = useCachedQuery('past-reports', fetchPastReportIds).data;
-  return useCallback((g: PastGame): string | undefined => g.id ?? ids?.[pastGameKey(g)], [ids]);
+  return useCallback(
+    (g: PastGame): string | undefined => (g.kind === 'tournament' ? (g.hasReport ? g.id : undefined) : g.id ?? ids?.[pastGameKey(g)]),
+    [ids],
+  );
 }
 
 /**

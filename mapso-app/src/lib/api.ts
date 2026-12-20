@@ -244,9 +244,10 @@ export interface PastGame {
   isTie: boolean;
   isForfeit: boolean;
   /** Missing in data saved by earlier versions: treat as "league". */
-  kind?: 'league' | 'playoff';
+  kind?: 'league' | 'playoff' | 'tournament';
   round?: string; // "Round 1" ... "Final"
-  id?: string;    // playoff games: the report's Game ID
+  id?: string;    // playoff and tournament games: the Game ID
+  hasReport?: boolean; // tournament games: false when only the score is known
 }
 
 export async function fetchHistory(): Promise<PastGame[]> {
@@ -286,6 +287,28 @@ export async function fetchHistory(): Promise<PastGame[]> {
       kind: 'league',
     })), ...playoffs]
     .sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/** Map-SO's non-JBL games (tournaments), every season, newest first (view v2_extra_games). */
+export async function fetchNonJblGames(): Promise<PastGame[]> {
+  const { data, error } = await supabase.from('v2_extra_games').select('*').eq('game_type', 'tournament');
+  if (error) throw new Error(error.message);
+  return (data ?? [])
+    .map((r: Record<string, unknown>): PastGame => ({
+      season: str(r.season),
+      league: str(r.league),
+      date: str(r.game_date),
+      home: str(r.home),
+      away: str(r.away),
+      homeScore: num(r.home_score),
+      awayScore: num(r.away_score),
+      isTie: num(r.home_score) === num(r.away_score),
+      isForfeit: false,
+      kind: 'tournament',
+      id: str(r.game_id),
+      hasReport: r.has_report === true,
+    }))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.id!.localeCompare(a.id!));
 }
 
 /** Earlier seasons' games that have a report: pastGameKey -> Game ID. */

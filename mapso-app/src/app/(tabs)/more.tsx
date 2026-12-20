@@ -52,6 +52,7 @@ export default function MoreScreen() {
       <SectionTitle>Past seasons</SectionTitle>
       <Group>
         <Row label={`${previousSeason()} Results`} detail="Girls 5th Gold" onPress={() => router.push('/history')} />
+        <Row divider label="Non-JBL games" detail="Tournaments" onPress={() => router.push('/non-jbl')} />
       </Group>
 
       <SectionTitle>Links</SectionTitle>
