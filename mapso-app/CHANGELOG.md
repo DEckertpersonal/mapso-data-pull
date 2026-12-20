@@ -15,10 +15,12 @@ Over-the-air updates since:
 - A "?" beside Season stats and Team stats names the data source.
 - Five games from last season (Girls 5th Gold) open from 2025-26 Results, with a score chart, recap and team stats.
 - Game pages: Team stats put the stat name in the middle, with each team's numbers under its name.
+- 2025-26 Results: last season's playoff run (3-1, runner-up) at the top, with a report for each game, then the regular season. Rematch previews and team pages include playoff meetings.
 
 Database:
 
 - December 20: GameChanger games appear only after JBL posts the same final score (`supabase/17_release_gate.sql`).
+- December 20: playoff games JBL never posts appear once confirmed (`supabase/18_playoff_games.sql`).
 
 ## 1.1.0 (build 7): live since December 14, 2026
 

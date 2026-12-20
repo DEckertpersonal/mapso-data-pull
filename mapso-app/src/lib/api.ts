@@ -229,7 +229,10 @@ export async function fetchTeamNames(season = CURRENT_SEASON): Promise<TeamNames
   }));
 }
 
-/** A completed game from an earlier season (view v_history_games). */
+/**
+ * A completed game from an earlier season: JBL's (view v_history_games), plus playoff games
+ * JBL never posted (view v2_extra_games), which carry their round and report ID.
+ */
 export interface PastGame {
   season: string; // "2025-26"
   league: string; // "G5-Gold"
@@ -240,13 +243,37 @@ export interface PastGame {
   awayScore: number;
   isTie: boolean;
   isForfeit: boolean;
+  /** Missing in data saved by earlier versions: treat as "league". */
+  kind?: 'league' | 'playoff';
+  round?: string; // "Round 1" ... "Final"
+  id?: string;    // playoff games: the report's Game ID
 }
 
 export async function fetchHistory(): Promise<PastGame[]> {
-  const { data, error } = await supabase.from('v_history_games').select('*').limit(1000);
-  if (error) throw new Error(error.message);
-  return (data ?? [])
-    .map((r: Record<string, unknown>) => ({
+  const [jbl, extra] = await Promise.all([
+    supabase.from('v_history_games').select('*').limit(1000),
+    supabase.from('v2_extra_games').select('*').eq('game_type', 'playoff').neq('season', CURRENT_SEASON),
+  ]);
+  if (jbl.error) throw new Error(jbl.error.message);
+  // Playoff games are extra: if their view does not exist, last season still shows JBL's games.
+  // Any other error fails the request, so a weak connection keeps the saved copy that has them.
+  if (extra.error && !['42P01', 'PGRST205'].includes(extra.error.code)) throw new Error(extra.error.message);
+  const playoffs = (extra.error ? [] : extra.data ?? []).map((r: Record<string, unknown>): PastGame => ({
+    season: str(r.season),
+    league: str(r.league),
+    date: str(r.game_date),
+    home: str(r.home),
+    away: str(r.away),
+    homeScore: num(r.home_score),
+    awayScore: num(r.away_score),
+    isTie: num(r.home_score) === num(r.away_score),
+    isForfeit: false,
+    kind: 'playoff',
+    round: str(r.round),
+    id: str(r.game_id),
+  }));
+  return [...(jbl.data ?? [])
+    .map((r: Record<string, unknown>): PastGame => ({
       season: str(r.Season),
       league: str(r.League),
       date: str(r.Date),
@@ -256,7 +283,8 @@ export async function fetchHistory(): Promise<PastGame[]> {
       awayScore: num(r['Visiting Score']),
       isTie: /^yes$/i.test(str(r['Is Tie'])),
       isForfeit: /^yes$/i.test(str(r['Is Forfeit'])),
-    }))
+      kind: 'league',
+    })), ...playoffs]
     .sort((a, b) => b.date.localeCompare(a.date));
 }
 

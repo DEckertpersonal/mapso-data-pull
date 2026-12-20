@@ -7,7 +7,8 @@ import { Spacing } from '@/constants/theme';
 import { useHistory, usePastReportId, usePastStandings, useTeamNames } from '@/hooks/use-data';
 import { useTheme } from '@/hooks/use-theme';
 import { divisionName, isMapSo, ordinal } from '@/lib/divisions';
-import { mapSoResult, mapSoSeasons, PastTeamSeason, previousSeason } from '@/lib/history';
+import type { PastGame } from '@/lib/api';
+import { byRound, isPlayoff, mapSoResult, mapSoSeasons, PastTeamSeason, playoffSummary, previousSeason } from '@/lib/history';
 import { monthDay } from '@/lib/time';
 
 const dateOf = (iso: string) => new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
@@ -31,9 +32,11 @@ function SeasonBlock({ s, showSeason }: { s: PastTeamSeason; showSeason: boolean
   /** A right-aligned number column: scaled width, and the shared gap before it. */
   const numCol = (base: number) => [styles.num, { width: m.w(base), marginLeft: COLUMN_GAP - GAP }];
   const reportId = usePastReportId();
-  const names = useTeamNames();
   const table = usePastStandings(s.league, s.season).data ?? [];
-  const results = s.games.map(mapSoResult);
+  const playoffs = byRound(s.games.filter(isPlayoff));
+  const regular = s.games.filter(g => !isPlayoff(g));
+  const run = playoffSummary(s.games);
+  const results = regular.map(mapSoResult);
   const w = results.filter(r => r.result === 'W').length;
   const l = results.filter(r => r.result === 'L').length;
   const tie = results.filter(r => r.result === 'T').length;
@@ -48,29 +51,27 @@ function SeasonBlock({ s, showSeason }: { s: PastTeamSeason; showSeason: boolean
       <Card>
         {showSeason ? <T variant="caption">{s.season}</T> : null}
         <T variant="heading">Map-SO {divisionName(s.league)}</T>
-        <View style={styles.stats}>
+        {run ? (
+          <T variant="label" {...CELL_TEXT} style={{ marginTop: Spacing.sm }}>
+            Playoffs {run.w}-{run.l}{run.finish ? ` · ${run.finish}` : ''}
+          </T>
+        ) : null}
+        {run ? <T variant="caption" {...CELL_TEXT} style={{ marginTop: Spacing.md }}>Regular season</T> : null}
+        <View style={[styles.stats, run && { marginTop: Spacing.xs }]}>
           <Stat label="Record" value={`${w}-${l}${tie ? `-${tie}` : ''}`} />
           <Stat label="Finish" value={place ? `${tied ? 'T-' : ''}${ordinal(place)}` : '--'} sub={table.length ? `of ${table.length}` : undefined} />
           <Stat label="Pts / game" value={(pf / Math.max(results.length, 1)).toFixed(1)} sub={`allowed ${(pa / Math.max(results.length, 1)).toFixed(1)}`} />
         </View>
       </Card>
 
-      <SectionTitle>Games</SectionTitle>
-      <Card style={{ paddingVertical: Spacing.xs }}>
-        {s.games.map((g, i) => {
-          const r = mapSoResult(g);
-          return (
-            <PastGameLink key={`${g.date}|${g.home}|${g.away}`} game={g} id={reportId(g)} arrow="aligned" style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }]}>
-              <T variant="secondary" {...CELL_TEXT} style={{ width: m.w(49) }}>{monthDay(dateOf(g.date))}</T>
-              <T variant="secondary" {...CELL_TEXT} style={{ width: m.w(17) }}>{r.home ? 'vs' : '@'}</T>
-              <TeamBadge name={r.opponent} size={22} />
-              <T variant="body" {...CELL_TEXT} style={{ flex: 1, fontSize: 14 }}>{names.plain(s.league, r.opponent)}</T>
-              <T variant="label" {...CELL_TEXT} style={{ color: r.result === 'W' ? t.win : r.result === 'L' ? t.accent : t.textSecondary, width: m.w(18) }}>{r.result}</T>
-              <T variant="label" {...CELL_TEXT} style={styles.num}>{r.us}-{r.them}</T>
-            </PastGameLink>
-          );
-        })}
-      </Card>
+      {playoffs.length ? (
+        <>
+          <SectionTitle>Playoffs</SectionTitle>
+          <GameList games={playoffs} league={s.league} />
+        </>
+      ) : null}
+      <SectionTitle>{playoffs.length ? 'Regular season' : 'Games'}</SectionTitle>
+      <GameList games={regular} league={s.league} />
       {s.games.some(reportId) ? <T variant="caption">Games with an arrow have a game report.</T> : null}
       {s.games.some(g => g.isForfeit) ? <T variant="caption">Includes forfeits.</T> : null}
 
@@ -106,6 +107,32 @@ function SeasonBlock({ s, showSeason }: { s: PastTeamSeason; showSeason: boolean
         </>
       ) : null}
     </>
+  );
+}
+
+/** Map-SO's games, one row each. Playoff rows show the round where others show the date. */
+function GameList({ games, league }: { games: PastGame[]; league: string }) {
+  const t = useTheme();
+  const m = useTableMetrics();
+  const reportId = usePastReportId();
+  const names = useTeamNames();
+  const first = games.some(isPlayoff) ? m.w(58) : m.w(49);
+  return (
+    <Card style={{ paddingVertical: Spacing.xs }}>
+      {games.map((g, i) => {
+        const r = mapSoResult(g);
+        return (
+          <PastGameLink key={`${g.date}|${g.home}|${g.away}`} game={g} id={reportId(g)} arrow="aligned" style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }]}>
+            <T variant="secondary" {...CELL_TEXT} style={{ width: first }}>{isPlayoff(g) ? g.round : monthDay(dateOf(g.date))}</T>
+            <T variant="secondary" {...CELL_TEXT} style={{ width: m.w(17) }}>{r.home ? 'vs' : '@'}</T>
+            <TeamBadge name={r.opponent} size={22} />
+            <T variant="body" {...CELL_TEXT} style={{ flex: 1, fontSize: 14 }}>{names.plain(league, r.opponent)}</T>
+            <T variant="label" {...CELL_TEXT} style={{ color: r.result === 'W' ? t.win : r.result === 'L' ? t.accent : t.textSecondary, width: m.w(18) }}>{r.result}</T>
+            <T variant="label" {...CELL_TEXT} style={styles.num}>{r.us}-{r.them}</T>
+          </PastGameLink>
+        );
+      })}
+    </Card>
   );
 }
 

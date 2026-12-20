@@ -25,6 +25,15 @@ A GameChanger game is visible only once JBL has posted that game as final **with
 
 The rule keeps applying. If JBL later changes a score so that it no longer matches, the GameChanger detail is hidden again.
 
+**Playoff games are the exception, because JBL never posts them.** A game the owner tags "JBL playoffs" in `game-tags.json` (in the GameChanger Export) comes in as a playoff game, marked confirmed, and is visible once its `upload.sql` has run (`supabase/18_playoff_games.sql`). Running the reviewed upload is the confirmation. Playoff games never count in JBL standings or records. The app reads them from the view `v2_extra_games` (when, who, score and round), and their reports from the same `v2_report_*` views as league games.
+
+| Status | Meaning | What families see |
+|---|---|---|
+| `released` | Confirmed | Everything |
+| `unconfirmed` | Not confirmed | Nothing |
+
+A playoff game's ID is `9` followed by its date (2026-02-18 is `920260218`), because JBL gives it none.
+
 To see where every game stands, run this in the Supabase SQL editor:
 
 ```sql
@@ -48,11 +57,12 @@ Work on the owner's Mac. The export contains children's names, so it never goes 
 
 1. Run the importer. It uploads nothing:
    ```bash
-   python3 -I scripts/import_scorebook.py <export.zip> "$HOME/MAPSO Scorebook Private"
+   python3 -I scripts/import_scorebook.py <export.zip> "$HOME/MAPSO Scorebook Private" "$HOME/Gamechanger Export/data/game-tags.json"
    ```
-2. Read the summary. Each game says `posted` or `WAITING for the league`. A game JBL does not list is reported as `LEFT OUT`. The importer stops if:
+   The last argument is optional. Without it, playoff games are left out like any game JBL does not list. `game-tags.json` has no player names.
+2. Read the summary. Each game says `posted`, `WAITING for the league` or `playoff <round>, confirmed`. A game JBL does not list, and not tagged as a playoff game, is reported as `LEFT OUT`. The importer stops if:
    - points, shots, rebounds or periods do not add up
-   - the final differs from a score JBL has posted
+   - the final differs from a score JBL has posted, or from the score in a playoff tag
    - any part of a player's name is still in the upload
 3. With the owner's approval, run `upload.sql` from that folder in the Supabase SQL editor. Importing a game again replaces it.
 4. Run the status query above.
@@ -68,7 +78,7 @@ Two quirks in the source are allowed, because they are real:
 
 ## Last season
 
-Five GameChanger games from 2025-26 (Girls 5th Gold) are in the app. They open from 2025-26 Results (under More) and from last season's meetings on this season's game and team pages. A game added later appears the same way, with no app change, once the release rule passes.
+Nine GameChanger games from 2025-26 (Girls 5th Gold) are in the app: five regular-season games and the four playoff games (Round 1 Clark Blue, Round 2 Morristown Maroon, Round 3 Chatham Blue, Final Westfield Blue). They open from 2025-26 Results (under More), which lists the playoffs first, then the regular season, and from last season's meetings on this season's game and team pages, where a playoff meeting is labeled with its round and counts in the series. The season card's record and finish are regular season only; the playoff record is its own line. A game added later appears the same way, with no app change, once the release rule passes.
 
 The set is incomplete, so **there are no season averages for last season**.
 
@@ -90,7 +100,7 @@ These were set by the owner. Do not relax them.
 - **No analytics or data collection, ever.**
 - **The app shows team stats only:** no player names, numbers or initials.
 - **Player names never leave the owner's Mac.** The importer replaces them with jersey number and initials. Exports and the name list never go to GitHub, Supabase or a design document.
-- Stats by player are stored in the private `scorebook` schema, which the app's key cannot read. The app reads four views, `v2_report_*`, that list team-level columns by name.
+- Stats by player are stored in the private `scorebook` schema, which the app's key cannot read. The app reads four views, `v2_report_*`, that list team-level columns by name, and `v2_extra_games`, which lists playoff games without any player data.
 
 ## Changing the database
 

@@ -52,9 +52,9 @@ def league(status='Final', home=5, away=2, opponent='Testville Blue'):
                    'Home Score': home, 'Visiting Score': away, 'Game_Status': status}]}
 
 
-def run(data, schedules):
+def run(data, schedules, playoffs=None):
     names = imp.Names(data['box_scores'])
-    rows, summary, left_out = imp.build(data, schedules, names)
+    rows, summary, left_out = imp.build(data, schedules, names, playoffs)
     return names, imp.to_sql(rows) if rows['games'] else '', summary, left_out
 
 
@@ -87,6 +87,33 @@ class Importer(unittest.TestCase):
     def test_game_the_league_does_not_list(self):
         _, sql, summary, left_out = run(dataset(), {KEY: []})
         self.assertEqual((sql, summary, len(left_out)), ('', [], 1))
+
+    def test_playoff_game(self):
+        data = dataset()
+        data['games_info'][0].update(game_date='2026-02-18', grade='5')
+        playoffs = {'2026-02-18': {'round': 'Round 1', 'home_away': 'home', 'score': (5, 2)}}
+        names, sql, summary, left_out = run(data, {('2025-26', 'G5-Gold'): []}, playoffs)
+        self.assertEqual((len(summary), left_out), (1, []))
+        self.assertEqual(summary[0][:3], ('2025-26', 'G5-Gold', 920260218))
+        for s in ("'playoff'", "'Round 1'", "'home'", 'true'):
+            self.assertIn(s, sql)
+        self.assertEqual(names.leaks(sql), [])
+        self.assertIn('select game_type from scorebook.games limit 0;', sql)
+
+    def test_playoff_score_must_match(self):
+        data = dataset()
+        data['games_info'][0].update(game_date='2026-02-18', grade='5')
+        playoffs = {'2026-02-18': {'round': 'Round 1', 'home_away': 'home', 'score': (6, 2)}}
+        with self.assertRaisesRegex(SystemExit, 'tag says'):
+            run(data, {('2025-26', 'G5-Gold'): []}, playoffs)
+
+    def test_round_from_note(self):
+        self.assertEqual(imp.round_name('JBL Playoffs - Round 4 (Finals / Championship)'), 'Final')
+        self.assertEqual(imp.round_name('JBL Playoffs - Round 2'), 'Round 2')
+
+    def test_league_game_type(self):
+        _, sql, _, _ = run(dataset(), league())
+        self.assertIn("'league',null,null,false", sql)
 
     def test_season_and_division(self):
         self.assertEqual(imp.season_league({'game_date': '2026-02-13', 'grade': '5'}), ('2025-26', 'G5-Gold'))

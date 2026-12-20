@@ -11,7 +11,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { CELL_TEXT, useTableMetrics } from '@/components/table';
 import { Game, gameStatus } from '@/lib/api';
 import { divisionName, isMapSo, ordinal, parseDivisionCode } from '@/lib/divisions';
-import { lastSeasonMeetings, previousSeason } from '@/lib/history';
+import { isPlayoff, lastSeasonMeetings, previousSeason } from '@/lib/history';
 import { CURRENT_SEASON } from '@/lib/supabase';
 import { homeGyms, sideOf, TeamResult } from '@/lib/team-profile';
 import { clock, countdown, friendlyDay, monthDay, weekday } from '@/lib/time';
@@ -123,7 +123,10 @@ export default function TeamProfileScreen() {
                       <T variant="caption" {...CELL_TEXT}>{previousSeason()}</T>
                       <T variant="label" {...CELL_TEXT}>{monthDay(new Date(+g.date.slice(0, 4), +g.date.slice(5, 7) - 1, +g.date.slice(8, 10)))}</T>
                     </View>
-                    <T variant="body" style={{ flex: 1 }} numberOfLines={1}>{home ? 'vs' : '@'} Map-SO</T>
+                    <View style={{ flex: 1 }}>
+                      <T variant="body" numberOfLines={1}>{home ? 'vs' : '@'} Map-SO</T>
+                      {isPlayoff(g) ? <T variant="caption" {...CELL_TEXT}>Playoffs · {g.round}</T> : null}
+                    </View>
                     <ResultText us={us} them={them} />
                   </PastGameLink>
                 );

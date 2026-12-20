@@ -1,8 +1,9 @@
-import { PastGame } from './api';
+import type { Game, PastGame } from './api';
 import { isMapSo, parseDivisionCode } from './divisions';
 import { CURRENT_SEASON } from './supabase';
 
-// Earlier seasons come from the view v_history_games (today: 2025-26, Girls 5th Gold only).
+// Earlier seasons come from the view v_history_games (today: 2025-26, Girls 5th Gold only),
+// plus playoff games JBL never posted (view v2_extra_games).
 
 const startYear = (season: string) => parseInt(season.slice(0, 4), 10);
 
@@ -61,4 +62,42 @@ export function lastSeasonMeetings(history: PastGame[], league: string, a: strin
     const teams = [g.home.toLowerCase(), g.away.toLowerCase()];
     return teams.includes(A) && teams.includes(B);
   });
+}
+
+export const isPlayoff = (g: PastGame) => g.kind === 'playoff';
+
+/** "Round 1" < "Round 2" < ... < "Final". */
+const roundOrder = (round = '') => (round === 'Final' ? 99 : parseInt(round.replace(/\D/g, ''), 10) || 50);
+
+/** Playoff games in the order they were played: Round 1 first. */
+export const byRound = (games: PastGame[]) => [...games].sort((a, b) => roundOrder(a.round) - roundOrder(b.round) || a.date.localeCompare(b.date));
+
+/** Map-SO's playoff record and how the run ended; null when there were no playoff games. */
+export function playoffSummary(games: PastGame[]): { w: number; l: number; finish: 'Champions' | 'Runner-up' | null } | null {
+  const played = games.filter(isPlayoff);
+  if (!played.length) return null;
+  const results = played.map(mapSoResult);
+  const final = played.find(g => g.round === 'Final');
+  return {
+    w: results.filter(r => r.result === 'W').length,
+    l: results.filter(r => r.result === 'L').length,
+    finish: final ? (mapSoResult(final).result === 'W' ? 'Champions' : 'Runner-up') : null,
+  };
+}
+
+/** A playoff game as a Game, for the game report page. JBL has no time for it, so it reads as noon. */
+export function pastAsGame(g: PastGame): Game {
+  return {
+    id: g.id ?? '',
+    league: g.league,
+    start: new Date(+g.date.slice(0, 4), +g.date.slice(5, 7) - 1, +g.date.slice(8, 10), 12).getTime(),
+    week: '',
+    location: '',
+    home: g.home,
+    away: g.away,
+    homeScore: g.homeScore,
+    awayScore: g.awayScore,
+    rawStatus: 'Final',
+    isForfeit: false,
+  };
 }

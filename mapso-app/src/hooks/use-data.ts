@@ -38,7 +38,7 @@ export const useHistory = () => useCachedQuery('history', fetchHistory);
 /** Looks up the Game ID of an earlier season's game, if it has a report to open. */
 export function usePastReportId() {
   const ids = useCachedQuery('past-reports', fetchPastReportIds).data;
-  return useCallback((g: PastGame): string | undefined => ids?.[pastGameKey(g)], [ids]);
+  return useCallback((g: PastGame): string | undefined => g.id ?? ids?.[pastGameKey(g)], [ids]);
 }
 
 /**

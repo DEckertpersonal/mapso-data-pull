@@ -14,8 +14,8 @@ import { openInMaps, useDivisionGames, useHistory, usePastReportId, useStandings
 import { useTheme } from '@/hooks/use-theme';
 import { CELL_TEXT, useTableMetrics } from '@/components/table';
 import { Game, gameStatus, PastGame } from '@/lib/api';
-import { divisionName, ordinal, parseDivisionCode } from '@/lib/divisions';
-import { lastSeasonMeetings, previousSeason } from '@/lib/history';
+import { divisionName, isMapSo, ordinal, parseDivisionCode } from '@/lib/divisions';
+import { isPlayoff, lastSeasonMeetings, previousSeason } from '@/lib/history';
 import { STAT_COLS, statLeader, statRows, type StatRow } from '@/lib/team-stats';
 import { clock, friendlyDay, monthDay } from '@/lib/time';
 
@@ -189,7 +189,8 @@ function LastSeason({ league, away, home, history }: { league: string; away: str
     <>
       <SectionTitle>Last season</SectionTitle>
       {games.length === 0 ? (
-        <Empty title={`These teams did not meet in the ${prev} regular season`} />
+        // Last season's data is JBL's regular season plus Map-SO's own playoff games, nothing else.
+        <Empty title={`These teams did not meet in the ${prev} regular season${isMapSo(away) || isMapSo(home) ? ' or playoffs' : ''}`} />
       ) : (
         <Card style={{ paddingVertical: Spacing.sm }}>
           <T variant="label">{summary}</T>
@@ -201,8 +202,23 @@ function LastSeason({ league, away, home, history }: { league: string; away: str
           {games.map(g => {
             return (
               <PastGameLink key={g.date + g.home} game={g} id={reportId(g)} arrow="shown" style={[styles.h2h, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border, marginTop: Spacing.sm }]}>
-                <T variant="secondary" {...CELL_TEXT} style={{ width: m.w(64) }}>{monthDay(new Date(+g.date.slice(0, 4), +g.date.slice(5, 7) - 1, +g.date.slice(8, 10)))}</T>
-                <T variant="body" {...CELL_TEXT} adjustsFontSizeToFit minimumFontScale={0.75} style={{ flex: 1 }}>{g.away} @ {g.home}</T>
+                {isPlayoff(g) ? (
+                  <>
+                    <View style={{ width: m.w(64) }}>
+                      <T variant="secondary" {...CELL_TEXT}>{monthDay(new Date(+g.date.slice(0, 4), +g.date.slice(5, 7) - 1, +g.date.slice(8, 10)))}</T>
+                      <T variant="caption" {...CELL_TEXT}>{g.round}</T>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <T variant="body" {...CELL_TEXT}>{g.away} @ {g.home}</T>
+                      <T variant="caption" {...CELL_TEXT}>Playoffs</T>
+                    </View>
+                  </>
+                ) : (
+                  <>
+                    <T variant="secondary" {...CELL_TEXT} style={{ width: m.w(64) }}>{monthDay(new Date(+g.date.slice(0, 4), +g.date.slice(5, 7) - 1, +g.date.slice(8, 10)))}</T>
+                    <T variant="body" {...CELL_TEXT} style={{ flex: 1 }}>{g.away} @ {g.home}</T>
+                  </>
+                )}
                 <T variant="label" {...CELL_TEXT} style={{ fontVariant: ['tabular-nums'] }}>
                   {g.awayScore}-{g.homeScore}{g.isForfeit ? ' (F)' : ''}
                 </T>

@@ -2,7 +2,7 @@
 """Turn a GameChanger dataset (zip of CSVs) into an upload file for the private
 "scorebook" tables. See DATA.md and supabase/16_scorebook.sql, 17_release_gate.sql.
 
-    python3 -I scripts/import_scorebook.py <dataset.zip> <private output folder>
+    python3 -I scripts/import_scorebook.py <dataset.zip> <private output folder> [game-tags.json]
 
 Uploads nothing. It checks the data, replaces every player name with jersey
 number and initials, and writes two files to the output folder:
@@ -11,7 +11,9 @@ number and initials, and writes two files to the output folder:
 The output folder must be outside this repository, which is public.
 
 Games the league has not posted yet are included: the database keeps them hidden
-until it has. A game the league does not list at all is left out and reported.
+until it has. A game the league does not list at all is left out and reported,
+unless game-tags.json (from the GameChanger Export) tags it "JBL playoffs": then
+it comes in as a confirmed playoff game (see supabase/18_playoff_games.sql).
 """
 import csv
 import io
@@ -81,6 +83,28 @@ def league_games(season, league):
                                  headers={'apikey': key, 'Authorization': f'Bearer {key}'})
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.load(r)
+
+
+def round_name(note):
+    """'JBL Playoffs - Round 2' -> 'Round 2'; any note about the final -> 'Final'."""
+    if 'final' in note.lower():
+        return 'Final'
+    m = re.search(r'round \d+', note, re.I)
+    check(m, f'no playoff round in the note {note!r}')
+    return m[0].title()
+
+
+def load_playoffs(path):
+    """Games tagged "JBL playoffs" in game-tags.json, by date. That file has no player names."""
+    out = {}
+    for g in json.loads(Path(path).read_text())['games']:
+        gc = g.get('gamechanger')
+        if 'JBL playoffs' not in g.get('tags', []) or not gc:
+            continue
+        check(gc['date'] not in out, f"two playoff games on {gc['date']}")
+        ours, theirs = map(int, gc['score'].split('-'))
+        out[gc['date']] = {'round': round_name(g.get('notes', '')), 'home_away': gc['home_away'], 'score': (ours, theirs)}
+    return out
 
 
 def plain(s):
@@ -172,8 +196,8 @@ def leads(flow):
     return ours, theirs, changes, ties
 
 
-def build(data, schedules, names):
-    """schedules: (season, league) -> that division's games."""
+def build(data, schedules, names, playoffs=None):
+    """schedules: (season, league) -> that division's games. playoffs: from load_playoffs."""
     rows = defaultdict(list)
     summary, left_out = [], []
     for info in data['games_info']:
@@ -182,13 +206,24 @@ def build(data, schedules, names):
         side = lambda t: None if not t else 'mapso' if t == info['team'] else 'opponent'  # noqa: E731
         tag = f"{info['game_date']} {info['opponent']}"
         season, league = season_league(info)
-        match = find_game(info, schedules[season, league])
-        if not match:
-            left_out.append(f"{tag} {info['mapso_score']}-{info['opponent_score']}")
-            continue
-        game_id, opponent, ours, theirs, posted = match
         final = (num(info['mapso_score']), num(info['opponent_score']))
-        check(not posted or final == (ours, theirs), f'{tag}: final {final} but the league has {(ours, theirs)}')
+        playoff = (playoffs or {}).get(info['game_date'])
+        if playoff:
+            # JBL never posts playoff games. The owner's tag stands in for the league's final.
+            check(final == playoff['score'], f"{tag}: final {final} but the tag says {playoff['score']}")
+            game_id = int('9' + info['game_date'].replace('-', ''))
+            opponent = LEAGUE_NAMES.get(info['opponent'].lower(), info['opponent'])
+            kind = ('playoff', playoff['round'], playoff['home_away'], True)
+            status = f"playoff {playoff['round']}, confirmed"
+        else:
+            match = find_game(info, schedules[season, league])
+            if not match:
+                left_out.append(f"{tag} {info['mapso_score']}-{info['opponent_score']}")
+                continue
+            game_id, opponent, ours, theirs, posted = match
+            check(not posted or final == (ours, theirs), f'{tag}: final {final} but the league has {(ours, theirs)}')
+            kind = ('league', None, None, False)
+            status = 'posted' if posted else 'WAITING for the league'
         key = (season, league, game_id)
 
         periods = of('period_scores')
@@ -262,17 +297,18 @@ def build(data, schedules, names):
             f"{info['game_date']} {info['scheduled_start_local']}" if info['scheduled_start_local'] else None,
             names.clean(recap['source_headline']), names.clean(recap['recap_summary']),
             names.clean(recap['full_recap_text']), names.clean(recap['source_attribution']),
-            sum(adjusted.values()), *(num(info.get(c)) for c in EXTRA), names.clean(info.get('coverage_note') or '')))
+            sum(adjusted.values()), *(num(info.get(c)) for c in EXTRA), names.clean(info.get('coverage_note') or ''),
+            *kind))
         summary.append((season, league, game_id, info['game_date'], opponent, f'{final[0]}-{final[1]}',
                         len(periods), len(box), len(flow), len(plays), len(of('full_game_insights')),
-                        'posted' if posted else 'WAITING for the league'))
+                        status))
     return rows, summary, left_out
 
 
 COLUMNS = {
     'games': 'game_date,opponent,mapso_score,opponent_score,period_type,period_count,scoring_plays,lead_changes,ties,'
              'largest_mapso_lead,largest_opponent_lead,venue,scheduled_start,recap_headline,recap_summary,recap_text,recap_source,'
-             'score_adjustments,' + ','.join(EXTRA) + ',coverage_note',
+             'score_adjustments,' + ','.join(EXTRA) + ',coverage_note,game_type,round,home_away,confirmed',
     'periods': 'period_number,mapso_points,opponent_points,mapso_fouls,opponent_fouls,mapso_timeouts_30,'
                'opponent_timeouts_30,mapso_timeouts_full,opponent_timeouts_full',
     'box_scores': 'row_number,side,row_type,jersey,initials,' + ','.join(STATS) + ',plus_minus',
@@ -287,6 +323,8 @@ COLUMNS = {
 def lit(v):
     if v is None:
         return 'null'
+    if isinstance(v, bool):
+        return 'true' if v else 'false'
     return str(v) if isinstance(v, (int, float)) else "'" + v.replace("'", "''") + "'"
 
 
@@ -294,6 +332,7 @@ def to_sql(rows):
     keys = ','.join('(' + ','.join(lit(v) for v in r[:3]) + ')' for r in rows['games'])
     # The first query fails, and nothing is uploaded, if the release rule is not installed.
     out = ['begin;', 'select 1 from scorebook.release_status limit 0;',
+           'select game_type from scorebook.games limit 0;',
            f'delete from scorebook.games where (season, league, game_id) in ({keys});']
     for t, cols in COLUMNS.items():
         if rows[t]:
@@ -303,14 +342,15 @@ def to_sql(rows):
 
 
 def main():
-    if len(sys.argv) != 3:
+    if len(sys.argv) not in (3, 4):
         sys.exit(__doc__)
     out = Path(sys.argv[2]).expanduser().resolve()
     check(REPO != out and REPO not in out.parents, 'the output folder must be outside the repository')
     data = load(Path(sys.argv[1]).expanduser())
     names = Names(data['box_scores'])
     schedules = {k: league_games(*k) for k in {season_league(g) for g in data['games_info']}}
-    rows, summary, left_out = build(data, schedules, names)
+    playoffs = load_playoffs(Path(sys.argv[3]).expanduser()) if len(sys.argv) == 4 else None
+    rows, summary, left_out = build(data, schedules, names, playoffs)
     check(summary, 'none of these games is on the league schedule')
     sql = to_sql(rows)
     found = names.leaks(sql)
