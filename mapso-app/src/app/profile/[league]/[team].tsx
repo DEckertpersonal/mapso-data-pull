@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { SeasonStats } from '@/components/season-stats';
 import { PastGameLink } from '@/components/past-game-link';
+import { RowChevron } from '@/components/row-chevron';
 import { Card, Empty, Loading, Pill, Screen, SectionTitle, T, TeamBadge } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { openInMaps, useDivisionGames, useHistory, usePastReportId, useStandings, useTeamNames, useVenues, venueLabel } from '@/hooks/use-data';
@@ -10,7 +11,8 @@ import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme';
 import { CELL_TEXT, useTableMetrics } from '@/components/table';
 import { Game, gameStatus } from '@/lib/api';
-import { divisionName, isMapSo, ordinal, parseDivisionCode } from '@/lib/divisions';
+import { divisionName, isMapSo, parseDivisionCode } from '@/lib/divisions';
+import { placeByPoints } from '@/lib/team-stats';
 import { isPlayoff, lastSeasonMeetings, previousSeason } from '@/lib/history';
 import { CURRENT_SEASON } from '@/lib/supabase';
 import { homeGyms, sideOf, TeamResult } from '@/lib/team-profile';
@@ -35,8 +37,7 @@ export default function TeamProfileScreen() {
 
   const table = standings.data ?? [];
   const all = games.data ?? [];
-  const placeIdx = table.findIndex(s => s.team === team);
-  const me = table[placeIdx];
+  const me = table.find(s => s.team === team);
   const mine = all.filter(g => g.home === team || g.away === team);
   const results = mine.map(g => sideOf(g, team)).filter((r): r is TeamResult => r.result != null);
   const next = mine.find(g => gameStatus(g, now) === 'upcoming');
@@ -51,7 +52,7 @@ export default function TeamProfileScreen() {
   const lastSeason = tracked ? lastSeasonMeetings(history.data ?? [], league, team, 'Map-SO') : [];
 
   const record = me ? `${me.wins}-${me.loss}${me.tie ? `-${me.tie}` : ''}` : '--';
-  const place = me && me.gp > 0 ? `${ordinal(placeIdx + 1)} of ${table.length}` : `-- of ${table.length || '--'}`;
+  const place = placeByPoints(table, team) ?? '--';
 
   return (
     <>
@@ -239,13 +240,16 @@ function GameRow({ team, game, divider }: { team: string; game: Game; divider: b
       <T variant="body" numberOfLines={1} style={[{ flex: 1 }, isMapSo(s.opponent) && { fontWeight: '700' }]}>
         {s.home ? 'vs' : '@'} {s.opponent}
       </T>
-      {status === 'final' ? (
-        <ResultText us={s.us} them={s.them} />
-      ) : (
-        <T variant="label" style={{ color: status === 'pending' ? t.pending : t.textSecondary }}>
-          {status === 'pending' ? 'Pending' : status === 'cancelled' ? game.rawStatus : clock(d)}
-        </T>
-      )}
+      <View style={styles.end}>
+        {status === 'final' ? (
+          <ResultText us={s.us} them={s.them} />
+        ) : (
+          <T variant="label" style={{ color: status === 'pending' ? t.pending : t.textSecondary }}>
+            {status === 'pending' ? 'Pending' : status === 'cancelled' ? game.rawStatus : clock(d)}
+          </T>
+        )}
+        <RowChevron />
+      </View>
     </Pressable>
   );
 }
@@ -258,5 +262,6 @@ const styles = StyleSheet.create({
   formChip: { width: 24, height: 24, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   schedRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.md },
+  end: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   bar: { width: '100%', minWidth: 10, borderRadius: 3 },
 });

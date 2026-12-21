@@ -1,6 +1,7 @@
 // The Standings stat columns (G through RPI), shared by Standings, Home, team pages and game previews.
 
 import type { Game, Standing } from './api';
+import { ordinal } from './divisions';
 import { teamRatings, type TeamRating } from './ratings';
 
 export type StatRow = Standing & { rating?: TeamRating };
@@ -60,13 +61,23 @@ export function statRows(table: Standing[], games: Game[]): StatRow[] {
   return table.map(s => ({ ...s, rating: ratings.get(s.team.toLowerCase()) }));
 }
 
-/** Rank among teams that have played (1 = best; equal values share a rank). Null for G or no value. */
-export function statRank(col: StatCol, row: StatRow, rows: StatRow[]): { rank: number; of: number } | null {
+/**
+ * Rank among teams that have played (1 = best). Teams that show the same value share a rank, and
+ * the next team counts everyone ahead of it: two teams tied for 1st, then 3rd. `tied` says another
+ * team shares the rank ("T-1st"). Values are compared as shown, so 42.4 and 42.4 tie even if the
+ * unrounded averages differ. Null for G or no value.
+ */
+export function statRank(col: StatCol, row: StatRow, rows: StatRow[]): { rank: number; of: number; tied: boolean } | null {
   const v = col.value(row);
   if (col.neutral || v === null || row.gp === 0) return null;
-  const vals = rows.filter(r => r.gp > 0).map(col.value).filter((x): x is number => x !== null);
-  const better = vals.filter(x => (col.lowFirst ? x < v : x > v) && Math.abs(x - v) > 1e-9).length;
-  return { rank: better + 1, of: vals.length };
+  const shown = col.text(row);
+  const others = rows.filter(r => r.gp > 0 && r !== row && col.value(r) !== null);
+  const same = others.filter(r => col.text(r) === shown);
+  const better = others.filter(r => {
+    const x = col.value(r)!;
+    return col.text(r) !== shown && (col.lowFirst ? x < v : x > v);
+  });
+  return { rank: better.length + 1, of: others.length + 1, tied: same.length > 0 };
 }
 
 /** Which of two rows leads in a column: -1 first, 1 second, 0 tie / not comparable. */
@@ -76,4 +87,18 @@ export function statLeader(col: StatCol, a?: StatRow, b?: StatRow): -1 | 0 | 1 {
   const vb = col.value(b);
   if (va === null || vb === null || Math.abs(va - vb) < 1e-9) return 0;
   return (va > vb) !== !!col.lowFirst ? -1 : 1;
+}
+
+/**
+ * A team's place by standings points, for the Home and team page boxes: "1st", or "T-1st" when another
+ * team that has played has the same points. Tied teams share a place and the next team counts everyone
+ * ahead of it (two tied for 1st, then 3rd). Null before the team's first game.
+ */
+export function placeByPoints(table: Standing[], team: string): string | null {
+  const me = table.find(s => s.team.toLowerCase() === team.toLowerCase());
+  if (!me || me.gp === 0) return null;
+  const played = table.filter(s => s.gp > 0 && s !== me);
+  const ahead = played.filter(s => s.points > me.points).length;
+  const tied = played.some(s => s.points === me.points);
+  return `${tied ? 'T-' : ''}${ordinal(ahead + 1)}`;
 }

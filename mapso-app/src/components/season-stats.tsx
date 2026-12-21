@@ -59,7 +59,7 @@ export function SeasonStats({ league, team }: { league: string; team: string }) 
                   <View style={styles.flex} />
                   <T variant="label" {...CELL_TEXT} style={[styles.num, { width: m.w(64) }]}>{c.text(me)}</T>
                   <View style={styles.flex} />
-                  <T variant="secondary" {...CELL_TEXT} style={[styles.num, { width: m.w(RANK_W) }]}>{r ? ordinal(r.rank) : ''}</T>
+                  <T variant="secondary" {...CELL_TEXT} style={[styles.num, { width: m.w(RANK_W) }]}>{r ? `${r.tied ? 'T-' : ''}${ordinal(r.rank)}` : ''}</T>
                 </View>
               );
             })}

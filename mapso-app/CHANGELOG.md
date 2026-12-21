@@ -22,6 +22,10 @@ Over-the-air updates since:
 - Season stats: the middle column is headed with the team's name (Map-SO on Home), and the rank column is headed "Division Rank".
 - Season stats and Team stats keep their column headings pinned at the top while you scroll through them; each pinned heading slides away as its section ends.
 - Game previews: Head to head lists a tournament game only in the division of the Map-SO team that played it. Girls 6th Gold's games against Westfield Blue, Chatham Blue and Morristown Maroon were showing in other divisions' previews against teams with the same name.
+- Season stats: a rank shared with another team shows "T-" ("T-1st"), and the next team counts everyone ahead of it (two tied for 1st, then 3rd). Ties are decided on the numbers as shown.
+- Home and team pages: the place box shows the place by standings points without "of 18", with "T-" when teams have the same points.
+- Standings: the empty "Team" row at the bottom is gone. It was the heading row of JBL's standings table, saved by the sync as a team.
+- Home and team pages: schedule rows end with an arrow, like 2025-26 Results, to show they open the game.
 
 Database:
 

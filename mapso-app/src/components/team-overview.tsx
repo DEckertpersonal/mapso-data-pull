@@ -1,17 +1,19 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { RowChevron } from '@/components/row-chevron';
 import { SeasonStats } from '@/components/season-stats';
 import { SeasonTeamStats } from '@/components/season-team-stats';
 import { CELL_TEXT, MAX_TEXT_SCALE, useTableMetrics } from '@/components/table';
 import { TeamName } from '@/components/team-name';
 import { Card, Loading, Pill, SectionTitle, T, TeamBadge } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { openInMaps, useClubTeams, useDivisionGames, useTeamNames, useVenues, venueLabel } from '@/hooks/use-data';
+import { openInMaps, useClubTeams, useDivisionGames, useStandings, useTeamNames, useVenues, venueLabel } from '@/hooks/use-data';
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme';
 import { Game, gameStatus } from '@/lib/api';
 import { isMapSo, ordinal } from '@/lib/divisions';
+import { placeByPoints } from '@/lib/team-stats';
 import { clock, countdown, friendlyDay, numericMonthDay, weekday } from '@/lib/time';
 
 function opponentOf(g: Game) {
@@ -30,6 +32,7 @@ export function TeamOverview({ league }: { league: string }) {
   const names = useTeamNames();
   const club = useClubTeams();
   const games = useDivisionGames(league);
+  const standings = useStandings(league);
   const now = useNow();
 
   if (games.loading && !games.data) return <Loading />;
@@ -37,6 +40,9 @@ export function TeamOverview({ league }: { league: string }) {
 
   const ours = (games.data ?? []).filter(g => isMapSo(g.home) || isMapSo(g.away));
   const row = club.data?.find(c => c.league === league);
+  const us = standings.data?.find(s => isMapSo(s.team));
+  // Place by standings points, with ties shown ("T-1st"); JBL's own rank until the table loads.
+  const place = us ? placeByPoints(standings.data ?? [], us.team) : row && row.wins + row.loss + row.tie > 0 ? ordinal(row.rank) : null;
   const next = ours.find(g => gameStatus(g, now) === 'upcoming');
   const played = ours.filter(g => gameStatus(g, now) === 'final' || gameStatus(g, now) === 'pending');
   const last = played.at(-1);
@@ -46,7 +52,7 @@ export function TeamOverview({ league }: { league: string }) {
       {row ? (
         <View style={styles.stats}>
           <Stat label="Record" value={`${row.wins}-${row.loss}${row.tie ? `-${row.tie}` : ''}`} />
-          <Stat label="Standing" value={row.wins + row.loss + row.tie > 0 ? `${ordinal(row.rank)} of ${row.teams}` : `-- of ${row.teams}`} />
+          <Stat label="Standing" value={place ?? '--'} />
           <Stat label="Points" value={String(row.points)} />
         </View>
       ) : null}
@@ -166,7 +172,10 @@ function ScheduleRow({ game, divider }: { game: Game; divider: boolean }) {
       <View style={{ flex: 1, flexDirection: 'row' }}>
         <TeamName league={game.league} name={o.name} prefix={o.prefix} />
       </View>
-      <T variant="label" style={{ color, fontVariant: ['tabular-nums'] }}>{right}</T>
+      <View style={styles.end}>
+        <T variant="label" style={{ color, fontVariant: ['tabular-nums'] }}>{right}</T>
+        <RowChevron />
+      </View>
     </Pressable>
   );
 }
@@ -178,4 +187,5 @@ const styles = StyleSheet.create({
   rowStart: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   gym: { marginTop: Spacing.md, paddingTop: Spacing.md, borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.sm },
   schedRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.md },
+  end: { flexDirection: 'row', alignItems: 'center', gap: 6 },
 });

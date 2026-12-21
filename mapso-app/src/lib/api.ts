@@ -149,6 +149,12 @@ export async function fetchClubGames(): Promise<Game[]> {
     .sort((a, b) => a.start - b.start);
 }
 
+/**
+ * JBL's standings page repeats its heading row inside the table, and the sync stores it as a team
+ * called "Team" with no games. Leave it out.
+ */
+const isTeamRow = (r: Record<string, unknown>) => !(str(r.Team_Clean).trim().toLowerCase() === 'team' && num(r.GP ?? r.Wins) === 0);
+
 export async function fetchStandings(league: string, season = CURRENT_SEASON): Promise<Standing[]> {
   const { data, error } = await supabase
     .from('v2_standings')
@@ -157,6 +163,7 @@ export async function fetchStandings(league: string, season = CURRENT_SEASON): P
     .eq('Season', season);
   if (error) throw new Error(error.message);
   return (data ?? [])
+    .filter(isTeamRow)
     .map((r: Record<string, unknown>) => ({
       team: str(r.Team_Clean),
       gp: num(r.GP),
@@ -188,7 +195,7 @@ export async function fetchRecords(season = CURRENT_SEASON): Promise<TeamRecord[
     .select('League,Team_Clean,Wins,Loss,Tie')
     .eq('Season', season);
   if (error) throw new Error(error.message);
-  return (data ?? []).map((r: Record<string, unknown>) => ({
+  return (data ?? []).filter(isTeamRow).map((r: Record<string, unknown>) => ({
     league: str(r.League),
     team: str(r.Team_Clean),
     wins: num(r.Wins),
