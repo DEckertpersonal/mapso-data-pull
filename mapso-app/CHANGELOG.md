@@ -2,7 +2,7 @@
 
 Newest first. "Live" means on the App Store.
 
-## 1.2.0 (build 8): TestFlight, December 20, 2026
+## 1.2.0 (build 8): in App Store review since December 20, 2026
 
 - Girls 6th Gold: finished games show score by period, a game flow chart, a recap and team stats.
 - Girls 6th Gold: season Team stats next to opponents.
