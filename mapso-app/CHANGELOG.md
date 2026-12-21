@@ -28,6 +28,7 @@ Database:
 - December 20: playoff games JBL never posts appear once confirmed (`supabase/18_playoff_games.sql`).
 - December 20: game reports carry their type, so playoff and tournament games stay out of season averages (`supabase/19_report_game_type.sql`).
 - December 20: tournament games, including score-only ones (`supabase/20_non_jbl_games.sql`).
+- December 20: full GameChanger data for five 2026-27 tournament games that had a score only (Howell and Wall on November 8, Tinton Falls on November 13, Chatham Blue on November 27, Morristown Maroon on November 29). All six 2026-27 tournament games now have a report. Data only: no app update or schema change.
 
 ## 1.1.0 (build 7): live since December 14, 2026
 
