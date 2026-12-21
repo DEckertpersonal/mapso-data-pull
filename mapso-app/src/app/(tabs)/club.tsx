@@ -62,7 +62,7 @@ export default function ClubScreen() {
               <T variant="heading" style={{ marginTop: Spacing.sm, fontVariant: ['tabular-nums'] }}>
                 {r.wins}-{r.loss}{r.tie ? `-${r.tie}` : ''}
               </T>
-              <T variant="caption">{played ? `${ordinal(r.rank)} of ${r.teams}` : `${r.teams} teams`}</T>
+              <T variant="caption">{played ? `${r.tied ? 'T-' : ''}${ordinal(r.rank)}` : `${r.teams} teams`}</T>
               {next ? (
                 <T variant="caption" numberOfLines={1} style={{ marginTop: Spacing.sm, color: t.text }}>
                   Next: {friendlyDay(new Date(next.start))} {clock(new Date(next.start))}

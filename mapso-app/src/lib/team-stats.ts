@@ -90,15 +90,19 @@ export function statLeader(col: StatCol, a?: StatRow, b?: StatRow): -1 | 0 | 1 {
 }
 
 /**
- * A team's place by standings points, for the Home and team page boxes: "1st", or "T-1st" when another
- * team that has played has the same points. Tied teams share a place and the next team counts everyone
- * ahead of it (two tied for 1st, then 3rd). Null before the team's first game.
+ * A team's place by standings points: 1 + the teams with more points, among teams that have played.
+ * Teams with the same points share a place ("T-1st"), and the next team counts everyone ahead of it
+ * (two tied for 1st, then 3rd). Null before the team's first game. Used everywhere a place is shown
+ * (Home, team pages, game previews, the Map-SO tab), so they always agree.
  */
-export function placeByPoints(table: Standing[], team: string): string | null {
+export function placeOf(table: { team: string; gp: number; points: number }[], team: string): { rank: number; tied: boolean; text: string } | null {
   const me = table.find(s => s.team.toLowerCase() === team.toLowerCase());
   if (!me || me.gp === 0) return null;
   const played = table.filter(s => s.gp > 0 && s !== me);
-  const ahead = played.filter(s => s.points > me.points).length;
+  const rank = played.filter(s => s.points > me.points).length + 1;
   const tied = played.some(s => s.points === me.points);
-  return `${tied ? 'T-' : ''}${ordinal(ahead + 1)}`;
+  return { rank, tied, text: `${tied ? 'T-' : ''}${ordinal(rank)}` };
 }
+
+/** placeOf as text ("T-1st"), or null before the team's first game. */
+export const placeByPoints = (table: { team: string; gp: number; points: number }[], team: string) => placeOf(table, team)?.text ?? null;

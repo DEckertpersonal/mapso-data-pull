@@ -14,9 +14,9 @@ import { Spacing } from '@/constants/theme';
 import { openInMaps, useDivisionGames, useHistory, useNonJblGames, useStandings, useTeamNames, useVenues, venueLabel } from '@/hooks/use-data';
 import { useTheme } from '@/hooks/use-theme';
 import { gameStatus } from '@/lib/api';
-import { divisionName, ordinal } from '@/lib/divisions';
+import { divisionName } from '@/lib/divisions';
 import { CURRENT_SEASON } from '@/lib/supabase';
-import { STAT_COLS, statLeader, statRows, type StatRow } from '@/lib/team-stats';
+import { placeOf, STAT_COLS, statLeader, statRows, type StatRow } from '@/lib/team-stats';
 import { clock, friendlyDay } from '@/lib/time';
 
 export default function GameScreen() {
@@ -46,7 +46,8 @@ export default function GameScreen() {
 
   const team = (name: string, label: string): PageTeam => {
     const s = table[find(name)];
-    const place = s && s.gp > 0 ? ` · ${ordinal(find(name) + 1)}` : '';
+    const p = placeOf(table, name);
+    const place = p ? ` · ${p.text}` : '';
     return {
       name,
       display: names.plain(league, name),
@@ -87,8 +88,8 @@ export default function GameScreen() {
             home={names.plain(league, game.home)}
             awayRow={awayRow}
             homeRow={homeRow}
-            awayPlace={find(game.away) + 1}
-            homePlace={find(game.home) + 1}
+            awayPlace={placeOf(table, game.away)}
+            homePlace={placeOf(table, game.home)}
           />
         </>
       ) : null}
@@ -102,8 +103,10 @@ export default function GameScreen() {
   );
 }
 
+type Place = ReturnType<typeof placeOf>;
+
 /** Side-by-side season numbers for an upcoming game; the leader in each row is highlighted. */
-function Matchup({ away, home, awayRow, homeRow, awayPlace, homePlace }: { away: string; home: string; awayRow?: StatRow; homeRow?: StatRow; awayPlace: number; homePlace: number }) {
+function Matchup({ away, home, awayRow, homeRow, awayPlace, homePlace }: { away: string; home: string; awayRow?: StatRow; homeRow?: StatRow; awayPlace: Place; homePlace: Place }) {
   const rec = (s?: StatRow) => (s ? `${s.wins}-${s.loss}${s.tie ? `-${s.tie}` : ''}` : '--');
   const played = (s?: StatRow) => (s?.gp ?? 0) > 0;
   const both = played(awayRow) && played(homeRow);
@@ -111,7 +114,8 @@ function Matchup({ away, home, awayRow, homeRow, awayPlace, homePlace }: { away:
   type Row = [string, string, string, string, number, string?];
   const rows: Row[] = [
     ['rec', 'Record', rec(awayRow), rec(homeRow), 0],
-    ['place', 'Place', played(awayRow) ? ordinal(awayPlace) : '--', played(homeRow) ? ordinal(homePlace) : '--', both ? Math.sign(awayPlace - homePlace) : 0],
+    // Same points: both "T-1st" and neither highlighted.
+    ['place', 'Place', awayPlace?.text ?? '--', homePlace?.text ?? '--', both && awayPlace && homePlace ? Math.sign(awayPlace.rank - homePlace.rank) : 0],
     ...STAT_COLS.map((c, i): Row => [
       c.key,
       c.short,

@@ -1,5 +1,7 @@
 import type { FlowPoint, GameReport, TeamTotals } from './report';
+import { isMapSo } from './divisions';
 import { CURRENT_SEASON, supabase } from './supabase';
+import { placeOf } from './team-stats';
 import { dayKey, parseGameDateTime } from './time';
 
 // Read-only queries against the same views the website uses. Every per-division query
@@ -12,6 +14,8 @@ export interface ClubTeam {
   tie: number;
   points: number;
   rank: number;
+  /** Another team in the division has the same points ("T-1st"). */
+  tied: boolean;
   teams: number;
 }
 
@@ -68,20 +72,36 @@ export function gameStatus(g: Game, now = Date.now()): GameStatus {
 }
 
 export async function fetchClubTeams(): Promise<ClubTeam[]> {
-  const { data, error } = await supabase
-    .from('v2_club_teams')
-    .select('League,Wins,Loss,Tie,Points,Rank,Teams')
-    .eq('Season', CURRENT_SEASON);
-  if (error) throw new Error(error.message);
-  return (data ?? []).map((r: Record<string, unknown>) => ({
-    league: str(r.League),
-    wins: num(r.Wins),
-    loss: num(r.Loss),
-    tie: num(r.Tie),
-    points: num(r.Points),
-    rank: num(r.Rank),
-    teams: num(r.Teams),
-  }));
+  // Place and team count come from the standings (points, ties shared), the same rule as Home and
+  // game previews; the view's own rank breaks ties and counts JBL's "Team" heading row as a team.
+  const [club, table] = await Promise.all([
+    supabase.from('v2_club_teams').select('League,Wins,Loss,Tie,Points,Rank,Teams').eq('Season', CURRENT_SEASON),
+    supabase.from('v2_standings').select('League,Team_Clean,GP,Wins,Points').eq('Season', CURRENT_SEASON),
+  ]);
+  if (club.error) throw new Error(club.error.message);
+  if (table.error) throw new Error(table.error.message);
+  const byLeague = new Map<string, { team: string; gp: number; points: number }[]>();
+  for (const r of (table.data ?? []).filter(isTeamRow)) {
+    const league = str(r.League);
+    if (!byLeague.has(league)) byLeague.set(league, []);
+    byLeague.get(league)!.push({ team: str(r.Team_Clean), gp: num(r.GP), points: num(r.Points) });
+  }
+  return (club.data ?? []).map((r: Record<string, unknown>) => {
+    const league = str(r.League);
+    const rows = byLeague.get(league) ?? [];
+    const us = rows.find(x => isMapSo(x.team));
+    const place = us ? placeOf(rows, us.team) : null;
+    return {
+      league,
+      wins: num(r.Wins),
+      loss: num(r.Loss),
+      tie: num(r.Tie),
+      points: num(r.Points),
+      rank: place?.rank ?? num(r.Rank),
+      tied: place?.tied ?? false,
+      teams: rows.length || num(r.Teams),
+    };
+  });
 }
 
 /** Every game in one division (both Map-SO and other teams). */

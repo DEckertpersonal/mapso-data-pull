@@ -41,8 +41,8 @@ export function TeamOverview({ league }: { league: string }) {
   const ours = (games.data ?? []).filter(g => isMapSo(g.home) || isMapSo(g.away));
   const row = club.data?.find(c => c.league === league);
   const us = standings.data?.find(s => isMapSo(s.team));
-  // Place by standings points, with ties shown ("T-1st"); JBL's own rank until the table loads.
-  const place = us ? placeByPoints(standings.data ?? [], us.team) : row && row.wins + row.loss + row.tie > 0 ? ordinal(row.rank) : null;
+  // Place by standings points, with ties shown ("T-1st"); the Map-SO team list's copy until the table loads.
+  const place = us ? placeByPoints(standings.data ?? [], us.team) : row && row.wins + row.loss + row.tie > 0 ? `${row.tied ? 'T-' : ''}${ordinal(row.rank)}` : null;
   const next = ours.find(g => gameStatus(g, now) === 'upcoming');
   const played = ours.filter(g => gameStatus(g, now) === 'final' || gameStatus(g, now) === 'pending');
   const last = played.at(-1);

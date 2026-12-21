@@ -11,7 +11,7 @@ import { useClubTeams, useDivisionGames, useStandings, useTeamNames } from '@/ho
 import { useTheme } from '@/hooks/use-theme';
 import { divisionName, isMapSo } from '@/lib/divisions';
 import { RATINGS_NOTE } from '@/lib/stat-glossary';
-import { STAT_COLS, statRows, type StatCol, type StatRow } from '@/lib/team-stats';
+import { placeOf, STAT_COLS, statRows, type StatCol, type StatRow } from '@/lib/team-stats';
 import { openTeam } from '@/lib/team-profile';
 import { useFollow } from '@/state/follow';
 
@@ -65,8 +65,12 @@ function DivisionTable() {
   const withRatings = useMemo(() => statRows(q.data ?? [], games.data ?? []), [q.data, games.data]);
   if (!selected) return <PickTeamPrompt />;
 
-  // Official order and rank come from the query; sorting only reorders the rows.
-  const official: (Row & { rank: number | null })[] = withRatings.map((s, i) => ({ ...s, rank: s.gp > 0 ? i + 1 : null }));
+  // Official order comes from the query; sorting only reorders the rows. The # column shows each team's
+  // place by points, shared when points are equal ("T-1", "T-1", "3"), the same rule as everywhere else.
+  const official: (Row & { rank: number | null; place: string })[] = withRatings.map((s, i) => {
+    const p = placeOf(withRatings, s.team);
+    return { ...s, rank: s.gp > 0 ? i + 1 : null, place: p ? `${p.tied ? 'T-' : ''}${p.rank}` : '-' };
+  });
   const col = sort && COLS.find(c => c.key === sort.key);
   const rows = col
     ? [...official].sort((a, b) => {
@@ -101,7 +105,7 @@ function DivisionTable() {
                 pressed={pressed}
                 onPress={r => openTeam(selected, r.team)}
                 onPressed={setPressed}
-                cell={r => <T variant="caption" {...CELL_TEXT} style={styles.num}>{r.rank ?? '-'}</T>}
+                cell={r => <T variant="caption" {...CELL_TEXT} style={styles.num}>{r.place}</T>}
               />
               <Column
                 last
@@ -224,7 +228,7 @@ function ClubTable() {
         <View style={styles.row}>
           <T variant="caption" {...CELL_TEXT} style={[styles.head, { flex: 1 }]}>Team</T>
           <T variant="caption" {...CELL_TEXT} style={[styles.head, styles.num, { width: m.w(48) }]}>W-L</T>
-          <T variant="caption" {...CELL_TEXT} style={[styles.head, styles.num, { width: m.w(48) }]}>Place</T>
+          <T variant="caption" {...CELL_TEXT} style={[styles.head, styles.num, { width: m.w(64) }]}>Place</T>
         </View>
         {rows.map(r => (
           <Pressable
@@ -233,8 +237,8 @@ function ClubTable() {
             style={({ pressed }) => [styles.row, styles.divider, { borderTopColor: t.border }, pressed && { opacity: 0.6 }]}>
             <T variant="body" {...CELL_TEXT} style={[styles.cell, { flex: 1, fontWeight: '600' }]}>{divisionName(r.league)}</T>
             <T variant="body" {...CELL_TEXT} style={[styles.cell, styles.num, { width: m.w(48) }]}>{r.wins}-{r.loss}{r.tie ? `-${r.tie}` : ''}</T>
-            <T variant="body" {...CELL_TEXT} style={[styles.cell, styles.num, { width: m.w(48) }]}>
-              {r.wins + r.loss + r.tie > 0 ? `${r.rank}/${r.teams}` : '--'}
+            <T variant="body" {...CELL_TEXT} style={[styles.cell, styles.num, { width: m.w(64) }]}>
+              {r.wins + r.loss + r.tie > 0 ? `${r.tied ? 'T-' : ''}${r.rank}/${r.teams}` : '--'}
             </T>
           </Pressable>
         ))}

@@ -26,6 +26,7 @@ Over-the-air updates since:
 - Home and team pages: the place box shows the place by standings points without "of 18", with "T-" when teams have the same points.
 - Standings: the empty "Team" row at the bottom is gone. It was the heading row of JBL's standings table, saved by the sync as a team.
 - Home and team pages: schedule rows end with an arrow, like 2025-26 Results, to show they open the game.
+- Places everywhere follow one rule: by standings points, shared when points are equal ("T-1st"), then the next team counts everyone ahead of it. Game previews (top card and Matchup's Place row), the Map-SO tab ("T-1st", no "of N"), Standings › Map-SO ("T-1/17") and the Standings table's # column ("T-1", "T-1", "3") now agree with Home and team pages. Team counts leave out JBL's "Team" heading row.
 
 Database:
 
