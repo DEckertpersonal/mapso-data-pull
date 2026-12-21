@@ -21,6 +21,7 @@ Over-the-air updates since:
 - Non-JBL games (More tab): Map-SO's tournament games by season, 2025-26 or 2026-27, with a report where GameChanger has the full game. Game previews list tournament meetings under Last season and This season, labeled "Non-JBL game", without counting them.
 - Season stats: the middle column is headed with the team's name (Map-SO on Home), and the rank column is headed "Division Rank".
 - Season stats and Team stats keep their column headings pinned at the top while you scroll through them; each pinned heading slides away as its section ends.
+- Game previews: Head to head lists a tournament game only in the division of the Map-SO team that played it. Girls 6th Gold's games against Westfield Blue, Chatham Blue and Morristown Maroon were showing in other divisions' previews against teams with the same name.
 
 Database:
 

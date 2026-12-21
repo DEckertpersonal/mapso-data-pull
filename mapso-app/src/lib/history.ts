@@ -67,13 +67,23 @@ export function lastSeasonMeetings(history: PastGame[], league: string, a: strin
 export const isPlayoff = (g: PastGame) => g.kind === 'playoff';
 export const isNonJbl = (g: PastGame) => g.kind === 'tournament';
 
-/** Non-JBL games between two teams in one season (only Map-SO's are on file). */
-export function nonJblMeetings(games: PastGame[], season: string, a: string, b: string): PastGame[] {
+/**
+ * Non-JBL games in one season between two teams of a current division (only Map-SO's are on file).
+ * Only the same Map-SO team's games count: same gender, and the grade it was in that season. Clubs use
+ * the same team names in every division, so a girls game against Westfield Blue must not appear in a
+ * boys preview against Westfield Blue.
+ */
+export function nonJblMeetings(games: PastGame[], season: string, league: string, a: string, b: string): PastGame[] {
+  const now = parseDivisionCode(league);
+  if (!now) return [];
+  const grade = now.grade - (startYear(CURRENT_SEASON) - startYear(season));
   const A = a.toLowerCase();
   const B = b.toLowerCase();
   return games.filter(g => {
+    const then = parseDivisionCode(g.league);
+    if (g.season !== season || !then || then.gender !== now.gender || then.grade !== grade) return false;
     const teams = [g.home.toLowerCase(), g.away.toLowerCase()];
-    return g.season === season && teams.includes(A) && teams.includes(B);
+    return teams.includes(A) && teams.includes(B);
   });
 }
 

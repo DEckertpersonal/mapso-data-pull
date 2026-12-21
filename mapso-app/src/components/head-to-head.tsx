@@ -67,14 +67,14 @@ export function HeadToHead({ game, games, history, nonJbl }: { game: Game; games
         key: g.id, date: new Date(g.start), kind: 'jbl', home: g.home, away: g.away, homeScore: g.homeScore, awayScore: g.awayScore,
         open: () => router.push({ pathname: '/game/[league]/[id]', params: { league: g.league, id: g.id } }),
       })),
-    ...nonJblMeetings(nonJbl, CURRENT_SEASON, away, home).map(fromPast),
+    ...nonJblMeetings(nonJbl, CURRENT_SEASON, league, away, home).map(fromPast),
   ].sort(byDate);
 
   // Last season counts only where the division's previous grade is on file (today: girls 5th grade in 2025-26).
   const now = parseDivisionCode(league);
   const tracked = !!now && history.some(g => g.season === prev && parseDivisionCode(g.league)?.gender === now.gender && parseDivisionCode(g.league)?.grade === now.grade - 1);
   const lastSeason: Meeting[] = tracked
-    ? [...lastSeasonMeetings(history, league, away, home), ...nonJblMeetings(nonJbl, prev, away, home)].map(fromPast).sort(byDate)
+    ? [...lastSeasonMeetings(history, league, away, home), ...nonJblMeetings(nonJbl, prev, league, away, home)].map(fromPast).sort(byDate)
     : [];
 
   const all = [...thisSeason, ...lastSeason];
