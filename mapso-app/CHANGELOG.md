@@ -19,6 +19,8 @@ Over-the-air updates since:
 - Team stats averages count JBL regular-season games only, leaving out playoff and tournament games.
 - Game previews: Last season and This season are one Head to head section: a summary of every meeting on file (JBL record first; tournament games listed, not counted), then each season's games, each opening its game. Matchup and Season To Date have a ? that says they cover 2026-27 JBL regular-season games only.
 - Non-JBL games (More tab): Map-SO's tournament games by season, 2025-26 or 2026-27, with a report where GameChanger has the full game. Game previews list tournament meetings under Last season and This season, labeled "Non-JBL game", without counting them.
+- Season stats: the middle column is headed with the team's name (Map-SO on Home), and the rank column is headed "Division Rank".
+- Season stats and Team stats keep their column headings pinned at the top while you scroll through them; each pinned heading slides away as its section ends.
 
 Database:
 

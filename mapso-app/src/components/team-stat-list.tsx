@@ -22,19 +22,13 @@ export function TeamStatList({ rows, opponent, opponentFirst, centered }: { rows
   if (centered) return <CenteredList rows={rows} groups={groups} sides={sides} opponent={opponent} />;
   return groups.map((g, gi) => (
     <View key={g}>
-      <View style={styles.groupRow}>
-        <T variant="label" {...CELL_TEXT} adjustsFontSizeToFit minimumFontScale={0.75} style={[styles.group, gi === 0 && styles.key]}>{g}</T>
-        {gi === 0
-          ? sides.map(s => (
-              <Fragment key={s}>
-                <View style={styles.flex} />
-                <T variant="caption" {...CELL_TEXT} adjustsFontSizeToFit minimumFontScale={0.75} style={[styles.head, column]}>
-                  {s === 'us' ? 'Map-SO' : opponent}
-                </T>
-              </Fragment>
-            ))
-          : null}
-      </View>
+      {gi === 0 ? (
+        <TeamStatHead label={g} opponent={opponent} opponentFirst={opponentFirst} />
+      ) : (
+        <View style={styles.groupRow}>
+          <T variant="label" {...CELL_TEXT} adjustsFontSizeToFit minimumFontScale={0.75} style={styles.group}>{g}</T>
+        </View>
+      )}
       {rows.filter(r => r.group === g).map(r => (
         <View key={r.key} style={[styles.row, { borderTopColor: t.border }]}>
           <T variant="body" {...CELL_TEXT} accessibilityLabel={r.name} style={styles.key}>{r.label}</T>
@@ -53,6 +47,29 @@ export function TeamStatList({ rows, opponent, opponentFirst, centered }: { rows
       ))}
     </View>
   ));
+}
+
+/** The heading row of a TeamStatList: a label, then one column heading per team. Also used as a pinned header. */
+export function TeamStatHead({ label, opponent, opponentFirst }: { label: string; opponent: string; opponentFirst?: boolean }) {
+  const m = useTableMetrics();
+  const sides = opponentFirst ? (['them', 'us'] as const) : (['us', 'them'] as const);
+  return (
+    <View style={[styles.groupRow, { alignItems: 'center' }]}>
+      {/* The label gets the first column plus the space after it, as in the rows below, so the
+          headings sit over their numbers; a long label shrinks to fit. */}
+      <View style={styles.labelBox}>
+        <T variant="label" {...CELL_TEXT} adjustsFontSizeToFit minimumFontScale={0.6} style={styles.group}>{label}</T>
+      </View>
+      {sides.map((s, i) => (
+        <Fragment key={s}>
+          {i > 0 ? <View style={styles.flex} /> : null}
+          <T variant="caption" {...CELL_TEXT} adjustsFontSizeToFit minimumFontScale={0.75} style={[styles.head, { width: m.w(88) }]}>
+            {s === 'us' ? 'Map-SO' : opponent}
+          </T>
+        </Fragment>
+      ))}
+    </View>
+  );
 }
 
 type Side = 'us' | 'them';
@@ -97,6 +114,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 9, borderTopWidth: StyleSheet.hairlineWidth },
   // Headings and stat names share a width, so the number columns line up from row to row.
   key: { width: '22%' },
+  labelBox: { flexGrow: 1, flexBasis: '22%', paddingRight: Spacing.sm },
   flex: { flex: 1 },
   groupRow: { flexDirection: 'row', alignItems: 'baseline', marginTop: Spacing.md, marginBottom: 4 },
   group: { fontSize: 16, fontWeight: '800' },

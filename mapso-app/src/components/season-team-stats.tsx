@@ -1,6 +1,7 @@
 import { HelpButton } from '@/components/help-button';
 import { StatsHelpText } from '@/components/season-stats';
-import { TeamStatList } from '@/components/team-stat-list';
+import { StickySection } from '@/components/sticky';
+import { TeamStatHead, TeamStatList } from '@/components/team-stat-list';
 import { Card, SectionTitle, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useReports } from '@/hooks/use-data';
@@ -15,9 +16,11 @@ export function SeasonTeamStats({ league, played }: { league: string; played: nu
   return (
     <>
       <SectionTitle help={<HelpButton label="Where Team stats come from" title="Team stats" message={TEAM_STATS_SOURCE} />}>Team stats</SectionTitle>
-      <Card style={{ paddingVertical: Spacing.xs }}>
-        <TeamStatList rows={reportRows(games)} opponent="Opponents" />
-      </Card>
+      <StickySection bar={<TeamStatHead label="Team stats" opponent="Opponents" />}>
+        <Card style={{ paddingVertical: Spacing.xs }}>
+          <TeamStatList rows={reportRows(games)} opponent="Opponents" />
+        </Card>
+      </StickySection>
       <T variant="caption">
         Per game, from {games.length} of {Math.max(played, games.length)} games played. Percentages use all shots this season. Highlighted: the better number. “--” means not recorded.{' '}
         <StatsHelpText />

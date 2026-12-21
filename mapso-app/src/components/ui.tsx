@@ -14,6 +14,7 @@ import {
   ViewStyle,
 } from 'react-native';
 
+import { StickyOverlay, StickyProvider, useStickyHost } from '@/components/sticky';
 import { BadgePalette, Radius, Readable, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { isMapSo } from '@/lib/divisions';
@@ -79,8 +80,12 @@ export function Screen({
   onRefresh?: () => void;
 }) {
   const t = useTheme();
+  const sticky = useStickyHost();
   return (
+    <StickyProvider value={sticky.store}>
+    <View {...sticky.rootProps} style={{ flex: 1, backgroundColor: t.background }}>
     <ScrollView
+      {...sticky.scrollProps}
       style={{ flex: 1, backgroundColor: t.background }}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={[styles.screen, Readable]}
@@ -128,6 +133,10 @@ export function Screen({
         </T>
       ) : null}
     </ScrollView>
+    {/* Pinned section headers (StickySection) */}
+    <StickyOverlay store={sticky.store} />
+    </View>
+    </StickyProvider>
   );
 }
 
